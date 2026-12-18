@@ -1,0 +1,17 @@
+[package]
+name = "mobile-gpu"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "GPU rendering pipeline with wgpu/WGSL for Pictrix"
+
+[dependencies]
+thiserror = { workspace = true }
+wgpu = "24.0"
+pollster = "0.4"
+bytemuck = { version = "1.0", features = ["derive"] }
+log = "0.4"
+
+[dev-dependencies]
+tempfile = "3.0"

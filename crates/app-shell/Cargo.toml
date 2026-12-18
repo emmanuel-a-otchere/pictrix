@@ -1,0 +1,11 @@
+[package]
+name = "app-shell"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Navigation shell and state management for Pictrix"
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }

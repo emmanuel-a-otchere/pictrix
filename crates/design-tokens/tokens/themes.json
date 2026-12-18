@@ -1,0 +1,94 @@
+{
+  "themes": {
+    "obsidian-blue": {
+      "label": "Obsidian Blue · Dark",
+      "description": "Deep neutral surfaces with a restrained blue accent.",
+      "is_dark": true,
+      "palette": {
+        "accent": "{color.blue.500}",
+        "accent_bright": "{color.blue.300}",
+        "background": "#12141A",
+        "panel": "#181A1F",
+        "card": "#1F2937",
+        "border": "#343942",
+        "text_primary": "#F9FAFB",
+        "text_secondary": "#9CA3AF"
+      }
+    },
+    "obsidian-red": {
+      "label": "Obsidian Red · Dark",
+      "description": "Warm near-black surfaces with a restrained ruby accent.",
+      "is_dark": true,
+      "palette": {
+        "accent": "#A64656",
+        "accent_bright": "#D47A8A",
+        "background": "#1A1214",
+        "panel": "#1F1518",
+        "card": "#2D1F24",
+        "border": "#423038",
+        "text_primary": "#F9FAFB",
+        "text_secondary": "#9CA3AF"
+      }
+    },
+    "plain-grey-dark": {
+      "label": "Plain Grey · Dark",
+      "description": "Neutral grey surfaces and accent, with no colour tint.",
+      "is_dark": true,
+      "palette": {
+        "accent": "{color.grey.400}",
+        "accent_bright": "{color.grey.300}",
+        "background": "{color.grey.950}",
+        "panel": "{color.grey.900}",
+        "card": "{color.grey.800}",
+        "border": "{color.grey.700}",
+        "text_primary": "{color.grey.50}",
+        "text_secondary": "{color.grey.400}"
+      }
+    },
+    "plain-grey-light": {
+      "label": "Plain Grey · Light",
+      "description": "Neutral grey surfaces and accent, with no colour tint.",
+      "is_dark": false,
+      "palette": {
+        "accent": "{color.grey.600}",
+        "accent_bright": "{color.grey.500}",
+        "background": "{color.grey.50}",
+        "panel": "{color.white}",
+        "card": "{color.grey.100}",
+        "border": "{color.grey.200}",
+        "text_primary": "{color.grey.900}",
+        "text_secondary": "{color.grey.600}"
+      }
+    },
+    "porcelain": {
+      "label": "Porcelain · Light",
+      "description": "Warm paper-like surfaces with a restrained coral accent.",
+      "is_dark": false,
+      "palette": {
+        "accent": "#E07A5F",
+        "accent_bright": "#F4A261",
+        "background": "#FAF7F2",
+        "panel": "#FFFFFF",
+        "card": "#F5F0E8",
+        "border": "#E8E0D5",
+        "text_primary": "#2D2A26",
+        "text_secondary": "#8A7F72"
+      }
+    },
+    "daylight-blue": {
+      "label": "Daylight · Light",
+      "description": "Clean cool surfaces with a focused blue accent.",
+      "is_dark": false,
+      "palette": {
+        "accent": "{color.blue.500}",
+        "accent_bright": "{color.blue.400}",
+        "background": "#F0F4F8",
+        "panel": "#FFFFFF",
+        "card": "#E8EEF4",
+        "border": "#D0DCE8",
+        "text_primary": "#1A2A3A",
+        "text_secondary": "#5A6A7A"
+      }
+    }
+  }
+}

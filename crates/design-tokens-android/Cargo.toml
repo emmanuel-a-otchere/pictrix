@@ -1,0 +1,10 @@
+[package]
+name = "design-tokens-android"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Android platform token overrides for Pictrix"
+
+[dependencies]
+design-tokens = { path = "../design-tokens" }

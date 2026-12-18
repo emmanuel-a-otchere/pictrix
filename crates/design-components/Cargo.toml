@@ -1,0 +1,15 @@
+[package]
+name = "design-components"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Shared egui-based UI component library for Pictrix"
+
+[dependencies]
+design-tokens = { path = "../design-tokens" }
+egui = "0.31"
+
+[dev-dependencies]
+design-tokens-android = { path = "../design-tokens-android" }
+design-tokens-ios = { path = "../design-tokens-ios" }

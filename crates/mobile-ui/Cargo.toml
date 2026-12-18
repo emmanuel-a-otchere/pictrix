@@ -1,0 +1,15 @@
+[package]
+name = "mobile-ui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "egui-based UI screens for Pictrix"
+
+[dependencies]
+mobile-core = { path = "../mobile-core" }
+mobile-app = { path = "../mobile-app" }
+app-shell = { path = "../app-shell" }
+design-tokens = { path = "../design-tokens" }
+design-components = { path = "../design-components" }
+egui = "0.31"
