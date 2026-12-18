@@ -1,0 +1,26 @@
+//! Processing pipeline module system.
+//!
+//! Ported from CalibRaw's `pipeline/mod.rs`. Each module has a single clear
+//! ownership domain. New stacking modules are organized under `stack/`.
+
+pub mod alignment;
+pub mod basicadj;
+pub mod geometry;
+pub mod noise;
+pub mod raw_loader;
+pub mod sigmoid;
+pub mod stack;
+
+pub use basicadj::{
+    ExposureParams, HighlightReconstructionMethod, PointCurve, Treatment, WhiteBalance,
+    MAX_POINT_CURVE_POINTS, MAX_TEMPERATURE_KELVIN, MIN_TEMPERATURE_KELVIN,
+};
+pub use alignment::{Alignment, Registration};
+pub use geometry::{apply_geometry, CropRect, Flip, GeometryTransform, Rotation};
+pub use noise::{apply_noise_reduction, DenoiseQuality, NoiseProfile, NoiseReductionParams};
+pub use raw_loader::{
+    is_raw_extension, CfaKind, CaptureMetadata, LoadedRaw, MockRawDecoder, RawDecoder, RawError,
+    SensorSamples,
+};
+pub use sigmoid::SigmoidParams;
+pub use stack::{StackKind, StackOperation, StackInput, StackOutput, StackProgress};

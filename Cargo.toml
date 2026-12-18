@@ -1,0 +1,50 @@
+[workspace]
+resolver = "2"
+members = [
+    "xtask",
+    "crates/design-tokens",
+    "crates/design-tokens-android",
+    "crates/design-tokens-ios",
+    "crates/design-components",
+    "crates/app-shell",
+    "crates/mobile-core",
+    "crates/mobile-gpu",
+    "crates/mobile-app",
+    "crates/mobile-ui",
+    "crates/mobile-ffi",
+    "crates/mobile-ai",
+    "apps/desktop",
+]
+default-members = [
+    "crates/design-tokens",
+    "crates/design-tokens-android",
+    "crates/design-tokens-ios",
+    "crates/design-components",
+    "crates/app-shell",
+    "crates/mobile-core",
+    "crates/mobile-gpu",
+    "crates/mobile-app",
+    "crates/mobile-ui",
+    "crates/mobile-ffi",
+    "crates/mobile-ai",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85.0"
+license = "GPL-3.0-or-later"
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+anyhow = "1.0"
+thiserror = "2.0"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+
+[profile.dev]
+opt-level = 1

@@ -1,0 +1,22 @@
+[package]
+name = "pictrix-desktop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Desktop development shell for Pictrix"
+
+[dependencies]
+mobile-ui = { path = "../../crates/mobile-ui" }
+mobile-app = { path = "../../crates/mobile-app" }
+mobile-ffi = { path = "../../crates/mobile-ffi" }
+design-tokens = { path = "../../crates/design-tokens" }
+app-shell = { path = "../../crates/app-shell" }
+egui = "0.31"
+eframe = "0.31"
+log = "0.4"
+env_logger = "0.11"
+
+[[bin]]
+name = "pictrix-desktop"
+path = "src/main.rs"
