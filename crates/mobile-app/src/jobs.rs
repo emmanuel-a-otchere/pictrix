@@ -182,7 +182,11 @@ impl JobScheduler {
                     let mut jobs = self.jobs.lock().unwrap();
                     if let Some(entry) = jobs.get_mut(&result.job_id) {
                         entry.status = result.status;
-                        entry.progress = if result.status == JobStatus::Complete { 1.0 } else { entry.progress };
+                        entry.progress = if result.status == JobStatus::Complete {
+                            1.0
+                        } else {
+                            entry.progress
+                        };
                         if let Some(err) = result.error {
                             entry.message = err;
                         }
@@ -245,9 +249,7 @@ impl JobScheduler {
     /// Clean up completed jobs.
     pub fn cleanup_completed(&self) {
         let mut jobs = self.jobs.lock().unwrap();
-        jobs.retain(|_, e| {
-            matches!(e.status, JobStatus::Queued | JobStatus::Running)
-        });
+        jobs.retain(|_, e| matches!(e.status, JobStatus::Queued | JobStatus::Running));
     }
 }
 
@@ -306,9 +308,7 @@ mod tests {
     fn test_job_scheduler_duplicate() {
         let scheduler = JobScheduler::new();
 
-        scheduler
-            .spawn("job-1".to_string(), |_, _| {})
-            .unwrap();
+        scheduler.spawn("job-1".to_string(), |_, _| {}).unwrap();
 
         let result = scheduler.spawn("job-1".to_string(), |_, _| {});
         assert!(matches!(result, Err(JobError::DuplicateJob(_))));

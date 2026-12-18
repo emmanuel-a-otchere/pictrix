@@ -104,7 +104,7 @@ impl ModelRegistry {
                 size_bytes: 12_000_000,
                 sha256: "jkl012...".to_string(),
                 capabilities: vec!["stacking".to_string(), "ghost_detection".to_string()],
-                min_ram_bytes: 1 * 1024 * 1024 * 1024,
+                min_ram_bytes: 1024 * 1024 * 1024,
                 quality_tier: crate::config::QualityTier::Balanced,
                 download_url: "https://models.pictrix.org/ghost-detect.onnx".to_string(),
                 downloaded: false,
@@ -185,9 +185,7 @@ impl ModelRegistry {
     ) -> Option<&ModelEntry> {
         self.models
             .values()
-            .filter(|m| {
-                m.capabilities.iter().any(|c| c == capability) && m.quality_tier == tier
-            })
+            .filter(|m| m.capabilities.iter().any(|c| c == capability) && m.quality_tier == tier)
             .max_by_key(|m| m.quality_tier)
     }
 }
@@ -242,7 +240,10 @@ mod tests {
         assert!(registry.mark_downloaded("greycard-fast", "/models/greycard-fast.onnx".to_string()));
         let model = registry.get("greycard-fast").unwrap();
         assert!(model.downloaded);
-        assert_eq!(model.local_path, Some("/models/greycard-fast.onnx".to_string()));
+        assert_eq!(
+            model.local_path,
+            Some("/models/greycard-fast.onnx".to_string())
+        );
     }
 
     #[test]

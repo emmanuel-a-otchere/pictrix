@@ -20,9 +20,7 @@ pub fn base_device_limits(adapter: &wgpu::Adapter) -> wgpu::Limits {
     limits.max_storage_buffer_binding_size = limits
         .max_storage_buffer_binding_size
         .min(adapter_limits.max_storage_buffer_binding_size);
-    limits.max_buffer_size = limits
-        .max_buffer_size
-        .min(adapter_limits.max_buffer_size);
+    limits.max_buffer_size = limits.max_buffer_size.min(adapter_limits.max_buffer_size);
     limits.max_compute_workgroup_size_x = limits
         .max_compute_workgroup_size_x
         .min(adapter_limits.max_compute_workgroup_size_x);
@@ -197,9 +195,7 @@ pub fn request_device(request: &GpuDeviceRequest) -> Result<GpuDevice, GpuDevice
 }
 
 /// Async variant of [`request_device`].
-pub async fn request_device_async(
-    request: &GpuDeviceRequest,
-) -> Result<GpuDevice, GpuDeviceError> {
+pub async fn request_device_async(request: &GpuDeviceRequest) -> Result<GpuDevice, GpuDeviceError> {
     let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
         backends: processing_backends(),
         ..Default::default()

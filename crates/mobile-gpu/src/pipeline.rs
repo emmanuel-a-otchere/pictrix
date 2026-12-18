@@ -330,7 +330,6 @@ impl From<ShaderError> for PipelineError {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
 
     #[test]
     fn test_dispatch_div_ceil() {

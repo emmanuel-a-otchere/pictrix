@@ -5,7 +5,8 @@ use app_shell::NavAction;
 use design_components::button::{ButtonVariant, ThemedButton};
 use design_tokens::semantic;
 
-pub fn render(app: &mut MobileApp, ctx: &egui::Context) {    let tokens = app.tokens.clone();
+pub fn render(app: &mut MobileApp, ctx: &egui::Context) {
+    let tokens = app.tokens.clone();
     let cc = design_components::ComponentContext::new(tokens.as_ref());
     egui::CentralPanel::default()
         .frame(egui::Frame::NONE.fill(cc.color(&semantic::surface::BACKGROUND)))

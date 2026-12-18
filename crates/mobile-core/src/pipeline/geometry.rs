@@ -196,8 +196,16 @@ pub fn apply_geometry(
         let mut temp = vec![0.0f32; cw * ch * 3];
         for y in 0..ch {
             for x in 0..cw {
-                let src_x = if transform.flip.horizontal { cw - 1 - x } else { x };
-                let src_y = if transform.flip.vertical { ch - 1 - y } else { y };
+                let src_x = if transform.flip.horizontal {
+                    cw - 1 - x
+                } else {
+                    x
+                };
+                let src_y = if transform.flip.vertical {
+                    ch - 1 - y
+                } else {
+                    y
+                };
                 let src = (src_y * cw + src_x) * 3;
                 let dst = (y * cw + x) * 3;
                 temp[dst] = flipped[src];

@@ -6,7 +6,8 @@ use design_components::button::{ButtonVariant, ThemedButton};
 use design_tokens::semantic;
 use mobile_app::state::CaptureMode;
 
-pub fn render(app: &mut MobileApp, ctx: &egui::Context) {    let tokens = app.tokens.clone();
+pub fn render(app: &mut MobileApp, ctx: &egui::Context) {
+    let tokens = app.tokens.clone();
     let cc = design_components::ComponentContext::new(tokens.as_ref());
     egui::CentralPanel::default()
         .frame(egui::Frame::NONE.fill(cc.color(&semantic::surface::BACKGROUND)))
@@ -70,18 +71,16 @@ pub fn render(app: &mut MobileApp, ctx: &egui::Context) {    let tokens = app.to
                 ui.add(egui::ProgressBar::new(progress).show_percentage());
                 ui.add_space(cc.spacing("2"));
 
-                if app.state.capture.is_complete() {
-                    if ThemedButton::new(cc, "Merge Captured Frames")
+                if app.state.capture.is_complete()
+                    && ThemedButton::new(cc, "Merge Captured Frames")
                         .variant(ButtonVariant::Primary)
                         .full_width(true)
                         .show(ui)
                         .clicked()
-                    {
-                        app.state.merge.pending_frames =
-                            app.state.capture.session_frame_ids.clone();
-                        app.state.capture.end_session();
-                        app.navigate(NavAction::SwitchTab(Tab::Merge));
-                    }
+                {
+                    app.state.merge.pending_frames = app.state.capture.session_frame_ids.clone();
+                    app.state.capture.end_session();
+                    app.navigate(NavAction::SwitchTab(Tab::Merge));
                 }
             }
 

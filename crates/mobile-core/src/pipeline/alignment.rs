@@ -45,24 +45,13 @@ impl Alignment {
     /// Create a translation alignment.
     pub fn translation(dx: f64, dy: f64) -> Self {
         Self {
-            matrix: [
-                [1.0, 0.0, dx],
-                [0.0, 1.0, dy],
-                [0.0, 0.0, 1.0],
-            ],
+            matrix: [[1.0, 0.0, dx], [0.0, 1.0, dy], [0.0, 0.0, 1.0]],
         }
     }
 
     /// Create a similarity transform (scale + rotation + translation) about
     /// the center of a `width × height` image.
-    pub fn similarity(
-        width: u32,
-        height: u32,
-        x: f32,
-        y: f32,
-        rotation: f32,
-        scale: f32,
-    ) -> Self {
+    pub fn similarity(width: u32, height: u32, x: f32, y: f32, rotation: f32, scale: f32) -> Self {
         let (sin, cos) = f64::from(rotation).sin_cos();
         let (a, b) = (f64::from(scale) * cos, f64::from(scale) * sin);
         let cx = f64::from(width.max(1) - 1) * 0.5;
@@ -84,10 +73,10 @@ impl Alignment {
     /// Check if this is approximately the identity transform.
     pub fn is_identity(&self) -> bool {
         const EPS: f64 = 1e-10;
-        for r in 0..3 {
-            for c in 0..3 {
+        for (r, row) in self.matrix.iter().enumerate() {
+            for (c, &val) in row.iter().enumerate() {
                 let expected = if r == c { 1.0 } else { 0.0 };
-                if (self.matrix[r][c] - expected).abs() > EPS {
+                if (val - expected).abs() > EPS {
                     return false;
                 }
             }
@@ -236,7 +225,10 @@ pub fn register(
         "Reference dimensions mismatch"
     );
     ensure!(source.len() == width * height, "Source dimensions mismatch");
-    ensure!(width >= 16 && height >= 16, "Images too small for registration");
+    ensure!(
+        width >= 16 && height >= 16,
+        "Images too small for registration"
+    );
 
     // Simplified: estimate translation via center-of-mass difference
     // In the full port, this would be coarse-to-fine Lucas-Kanade

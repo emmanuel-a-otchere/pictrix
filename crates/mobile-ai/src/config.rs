@@ -3,11 +3,12 @@
 use serde::{Deserialize, Serialize};
 
 /// Quality tier for AI models.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Default)]
 pub enum QualityTier {
     /// Fast inference, smaller model, lower quality.
     Fast,
     /// Balanced speed and quality.
+    #[default]
     Balanced,
     /// Best quality, largest model, slowest inference.
     Best,
@@ -20,12 +21,6 @@ impl QualityTier {
             QualityTier::Balanced => "Balanced",
             QualityTier::Best => "Best",
         }
-    }
-}
-
-impl Default for QualityTier {
-    fn default() -> Self {
-        QualityTier::Balanced
     }
 }
 
@@ -56,9 +51,9 @@ impl DeviceCapabilities {
         // - Android: ActivityManager.MemoryInfo, NNAPI feature flags
         // - iOS: NSProcessInfo.physicalMemory, CoreML model capabilities
         Self {
-            total_ram_bytes: 8 * 1024 * 1024 * 1024, // 8 GB default
+            total_ram_bytes: 8 * 1024 * 1024 * 1024,     // 8 GB default
             available_ram_bytes: 4 * 1024 * 1024 * 1024, // 4 GB available
-            gpu_memory_bytes: 2 * 1024 * 1024 * 1024, // 2 GB GPU
+            gpu_memory_bytes: 2 * 1024 * 1024 * 1024,    // 2 GB GPU
             cpu_cores: 8,
             gpu_inference_supported: true,
             gpu_provider: "cpu".to_string(),
@@ -69,7 +64,7 @@ impl DeviceCapabilities {
     pub fn low_end() -> Self {
         Self {
             total_ram_bytes: 3 * 1024 * 1024 * 1024,
-            available_ram_bytes: 1 * 1024 * 1024 * 1024,
+            available_ram_bytes: 1024 * 1024 * 1024,
             gpu_memory_bytes: 0,
             cpu_cores: 4,
             gpu_inference_supported: false,

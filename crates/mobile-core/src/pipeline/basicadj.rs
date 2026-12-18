@@ -121,8 +121,12 @@ impl WhiteBalance {
     }
 
     pub fn sanitize(&mut self) {
-        self.temperature = self.temperature.clamp(MIN_TEMPERATURE_KELVIN, MAX_TEMPERATURE_KELVIN);
-        self.tint = self.tint.clamp(MIN_WHITE_BALANCE_TINT, MAX_WHITE_BALANCE_TINT);
+        self.temperature = self
+            .temperature
+            .clamp(MIN_TEMPERATURE_KELVIN, MAX_TEMPERATURE_KELVIN);
+        self.tint = self
+            .tint
+            .clamp(MIN_WHITE_BALANCE_TINT, MAX_WHITE_BALANCE_TINT);
     }
 }
 

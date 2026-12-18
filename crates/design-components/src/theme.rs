@@ -55,12 +55,7 @@ impl<'a> ComponentContext<'a> {
     }
 
     /// Create styled text with a specific font size and color token.
-    pub fn styled_text(
-        &self,
-        text: impl Into<String>,
-        size: f32,
-        token: &ColorValue,
-    ) -> RichText {
+    pub fn styled_text(&self, text: impl Into<String>, size: f32, token: &ColorValue) -> RichText {
         RichText::new(text.into())
             .size(size)
             .color(self.color(token))
@@ -167,8 +162,10 @@ impl<'a> ComponentContext<'a> {
         style.visuals.widgets.active.bg_fill =
             self.color(&design_tokens::semantic::accent::DEFAULT);
 
-        style.visuals.selection.bg_fill = self.color(&design_tokens::semantic::interactive::SELECTED);
-        style.visuals.selection.stroke.color = self.color(&design_tokens::semantic::accent::DEFAULT);
+        style.visuals.selection.bg_fill =
+            self.color(&design_tokens::semantic::interactive::SELECTED);
+        style.visuals.selection.stroke.color =
+            self.color(&design_tokens::semantic::accent::DEFAULT);
 
         style.visuals.hyperlink_color = self.color(&design_tokens::semantic::text::LINK);
 

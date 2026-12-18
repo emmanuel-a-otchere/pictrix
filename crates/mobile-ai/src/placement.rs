@@ -122,9 +122,6 @@ mod tests {
     #[test]
     fn test_execution_provider_name() {
         assert_eq!(ExecutionProvider::Cpu.name(), "cpu");
-        assert_eq!(
-            ExecutionProvider::Gpu("nnapi".to_string()).name(),
-            "nnapi"
-        );
+        assert_eq!(ExecutionProvider::Gpu("nnapi".to_string()).name(), "nnapi");
     }
 }

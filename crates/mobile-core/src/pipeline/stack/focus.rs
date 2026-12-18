@@ -5,8 +5,8 @@
 //! using a Laplacian pyramid approach.
 
 use super::{
-    StackError, StackInput, StackKind, StackOperation, StackOutput, StackPhase, StackProgress,
-    StackMetadata,
+    StackError, StackInput, StackKind, StackMetadata, StackOperation, StackOutput, StackPhase,
+    StackProgress,
 };
 use std::time::Instant;
 
@@ -203,7 +203,13 @@ mod tests {
     use super::*;
     use crate::pipeline::stack::{StackFrame, StackOptions};
 
-    fn make_frame(id: &str, focus_distance: f32, width: u32, height: u32, sharp: bool) -> StackFrame {
+    fn make_frame(
+        id: &str,
+        focus_distance: f32,
+        width: u32,
+        height: u32,
+        sharp: bool,
+    ) -> StackFrame {
         let mut data = vec![0.3f32; (width * height * 3) as usize];
         if sharp {
             // Add high-frequency detail (sharp edges)

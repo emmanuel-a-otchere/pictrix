@@ -19,7 +19,7 @@ pub use device::{
 };
 pub use memory::{MemoryBudget, MemoryTracker};
 pub use pipeline::{GpuPipeline, PipelineCache};
-pub use shaders::{ShaderSource, ShaderRegistry};
+pub use shaders::{ShaderRegistry, ShaderSource};
 
 /// Re-export wgpu for consumers that need direct access.
 pub use wgpu;

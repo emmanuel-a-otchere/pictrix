@@ -7,7 +7,8 @@ use design_tokens::semantic;
 use mobile_app::state::LibraryPhoto;
 use mobile_core::pipeline::stack::StackKind;
 
-pub fn render(app: &mut MobileApp, ctx: &egui::Context) {    let tokens = app.tokens.clone();
+pub fn render(app: &mut MobileApp, ctx: &egui::Context) {
+    let tokens = app.tokens.clone();
     let cc = design_components::ComponentContext::new(tokens.as_ref());
     egui::Window::new("Select Frames")
         .collapsible(false)
@@ -24,9 +25,7 @@ pub fn render(app: &mut MobileApp, ctx: &egui::Context) {    let tokens = app.to
         .show(ctx, |ui| {
             let cc_owner = design_components::ComponentContext::new(tokens.as_ref());
             let cc = &cc_owner;
-            ui.label(cc.caption(
-                "Select 2+ photos to merge. The stack type is auto-detected.",
-            ));
+            ui.label(cc.caption("Select 2+ photos to merge. The stack type is auto-detected."));
             ui.add_space(cc.spacing("3"));
 
             // Stack kind detection preview
@@ -83,12 +82,9 @@ pub fn render(app: &mut MobileApp, ctx: &egui::Context) {    let tokens = app.to
                         if let Some(kind) = stack_kind {
                             ui.label(cc.caption(format!("{:?}", kind)));
                         }
-                        ui.with_layout(
-                            egui::Layout::right_to_left(egui::Align::Center),
-                            |ui| {
-                                ui.label(cc.caption(&photo_format));
-                            },
-                        );
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.label(cc.caption(&photo_format));
+                        });
                     });
                 }
             });
@@ -108,8 +104,7 @@ pub fn render(app: &mut MobileApp, ctx: &egui::Context) {    let tokens = app.to
                         .show(ui)
                         .clicked()
                     {
-                        app.state.merge.pending_frames =
-                            app.state.library.selection.clone();
+                        app.state.merge.pending_frames = app.state.library.selection.clone();
                         app.state.library.clear_selection();
                         app.navigate(NavAction::DismissModal);
                         app.navigate(NavAction::SwitchTab(Tab::Merge));

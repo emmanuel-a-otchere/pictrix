@@ -97,7 +97,12 @@ pub unsafe extern "C" fn pictrix_ios_deliver_frame(
     height: u32,
     metadata_json: *const std::ffi::c_char,
 ) -> i32 {
-    log::debug!("[iOS] deliver_frame {}x{} ({} bytes)", width, height, data_len);
+    log::debug!(
+        "[iOS] deliver_frame {}x{} ({} bytes)",
+        width,
+        height,
+        data_len
+    );
     if data.is_null() {
         return -1;
     }

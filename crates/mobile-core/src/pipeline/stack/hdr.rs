@@ -4,8 +4,8 @@
 //! in linear camera RGB without tone mapping or clamping radiance.
 
 use super::{
-    FrameExposure, GhostArea, StackError, StackInput, StackKind, StackOperation, StackOutput,
-    StackPhase, StackProgress, StackMetadata,
+    FrameExposure, GhostArea, StackError, StackInput, StackKind, StackMetadata, StackOperation,
+    StackOutput, StackPhase, StackProgress,
 };
 use std::time::Instant;
 
@@ -303,10 +303,7 @@ mod tests {
     fn test_hdr_validate_dimension_mismatch() {
         let hdr = HdrStack::new();
         let input = StackInput {
-            frames: vec![
-                make_frame("a", 0.0, 64, 64),
-                make_frame("b", 2.0, 128, 128),
-            ],
+            frames: vec![make_frame("a", 0.0, 64, 64), make_frame("b", 2.0, 128, 128)],
             options: StackOptions::default(),
         };
         assert!(matches!(

@@ -159,10 +159,8 @@ impl<'a> FocusDistanceBar<'a> {
         for (zone, start, end) in zones {
             let zx = rect.left() + start * rect.width();
             let zw = (end - start) * rect.width();
-            let zrect = Rect::from_min_size(
-                Pos2::new(zx, rect.top()),
-                Vec2::new(zw, rect.height()),
-            );
+            let zrect =
+                Rect::from_min_size(Pos2::new(zx, rect.top()), Vec2::new(zw, rect.height()));
 
             let captured = self.captured_zones.contains(&zone);
             let color = if captured {
@@ -178,7 +176,11 @@ impl<'a> FocusDistanceBar<'a> {
             / (self.far_limit - self.near_limit).max(0.001);
         let indicator_x = rect.left() + normalized.clamp(0.0, 1.0) * rect.width();
         let indicator_color = self.ctx.color(&semantic::text::PRIMARY);
-        painter.vline(indicator_x, rect.y_range(), egui::Stroke::new(2.0_f32, indicator_color));
+        painter.vline(
+            indicator_x,
+            rect.y_range(),
+            egui::Stroke::new(2.0_f32, indicator_color),
+        );
 
         response
     }

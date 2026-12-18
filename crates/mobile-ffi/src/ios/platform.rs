@@ -65,10 +65,7 @@ impl Platform for IosPlatform {
         Ok(())
     }
 
-    fn pick_documents(
-        &self,
-        allow_multiple: bool,
-    ) -> Result<Vec<PickedDocument>, PlatformError> {
+    fn pick_documents(&self, allow_multiple: bool) -> Result<Vec<PickedDocument>, PlatformError> {
         // ObjC: present PHPickerViewController via PictrixBridge
         log::info!("[iOS] pick_documents (multiple={})", allow_multiple);
         Err(PlatformError::NotSupported(
@@ -152,11 +149,7 @@ impl Platform for IosPlatform {
         false
     }
 
-    fn show_progress_notification(
-        &self,
-        title: &str,
-        progress: f32,
-    ) -> Result<(), PlatformError> {
+    fn show_progress_notification(&self, title: &str, progress: f32) -> Result<(), PlatformError> {
         // ObjC: call [PictrixBridge showProgress:title progress:progress]
         log::info!("[iOS] notification: {} ({:.0}%)", title, progress * 100.0);
         Ok(())

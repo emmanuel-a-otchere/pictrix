@@ -34,12 +34,8 @@ impl SuitabilityRating {
             SuitabilityRating::NotRecommended => {
                 "This model may not run on your device or will be very slow."
             }
-            SuitabilityRating::Usable => {
-                "This model will work but may take longer than expected."
-            }
-            SuitabilityRating::Recommended => {
-                "Good balance of speed and quality for your device."
-            }
+            SuitabilityRating::Usable => "This model will work but may take longer than expected.",
+            SuitabilityRating::Recommended => "Good balance of speed and quality for your device.",
             SuitabilityRating::Optimal => {
                 "Best possible quality with fast inference on your device."
             }

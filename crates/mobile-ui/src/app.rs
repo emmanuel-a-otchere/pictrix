@@ -64,14 +64,17 @@ impl MobileApp {
             Some(Route::Merge) => crate::screens::merge::render(self, ctx),
             Some(Route::Settings) => crate::screens::settings::render(self, ctx),
             Some(Route::Develop) => crate::screens::develop::render(self, ctx),
-            Some(Route::MergeProgress) => {
-                crate::screens::merge_progress::render(self, ctx)
-            }
+            Some(Route::MergeProgress) => crate::screens::merge_progress::render(self, ctx),
             _ => crate::screens::library::render(self, ctx),
         }
 
         // Render tab bar if on a tab root
-        if self.nav.current_route().map(|r| r.is_tab()).unwrap_or(false) {
+        if self
+            .nav
+            .current_route()
+            .map(|r| r.is_tab())
+            .unwrap_or(false)
+        {
             crate::screens::tab_bar::render(self, ctx);
         }
     }
@@ -89,9 +92,7 @@ impl MobileApp {
         if let Some(entry) = self.nav.modal_stack().last() {
             match entry.route {
                 Route::Export => crate::screens::export::render(self, ctx),
-                Route::MergeFramePicker => {
-                    crate::screens::frame_picker::render(self, ctx)
-                }
+                Route::MergeFramePicker => crate::screens::frame_picker::render(self, ctx),
                 Route::FullScreen => crate::screens::fullscreen::render(self, ctx),
                 _ => {}
             }

@@ -10,7 +10,8 @@ use design_tokens::semantic;
 use mobile_app::state::{MergeJob, MergeJobStatus};
 use mobile_core::pipeline::stack::StackKind;
 
-pub fn render(app: &mut MobileApp, ctx: &egui::Context) {    let tokens = app.tokens.clone();
+pub fn render(app: &mut MobileApp, ctx: &egui::Context) {
+    let tokens = app.tokens.clone();
     let cc = design_components::ComponentContext::new(tokens.as_ref());
     egui::CentralPanel::default()
         .frame(egui::Frame::NONE.fill(cc.color(&semantic::surface::BACKGROUND)))
@@ -42,44 +43,36 @@ pub fn render(app: &mut MobileApp, ctx: &egui::Context) {    let tokens = app.to
                             "{} frames ready to merge",
                             app.state.merge.pending_frames.len()
                         )));
-                        ui.with_layout(
-                            egui::Layout::right_to_left(egui::Align::Center),
-                            |ui| {
-                                if ThemedButton::new(cc, "Start Merge")
-                                    .variant(ButtonVariant::Primary)
-                                    .show(ui)
-                                    .clicked()
-                                {
-                                    let job_id =
-                                        format!("job-{}", app.state.merge.jobs.len());
-                                    let kind = app
-                                        .state
-                                        .merge
-                                        .detected_kind
-                                        .unwrap_or(StackKind::Hdr);
-                                    let frames = app.state.merge.pending_frames.clone();
-                                    app.state.merge.add_job(MergeJob {
-                                        id: job_id.clone(),
-                                        kind,
-                                        status: MergeJobStatus::Queued,
-                                        progress: 0.0,
-                                        phase: "Queued".to_string(),
-                                        frame_ids: frames,
-                                        result_photo_id: None,
-                                        error_message: None,
-                                        created_at_ms: 0,
-                                    });
-                                    app.state.merge.pending_frames.clear();
-                                    app.navigate(NavAction::Push(
-                                        Route::MergeProgress,
-                                        RouteArgs::new().with_job_id(job_id),
-                                    ));
-                                }
-                                if ThemedButton::new(cc, "Clear").show(ui).clicked() {
-                                    app.state.merge.pending_frames.clear();
-                                }
-                            },
-                        );
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ThemedButton::new(cc, "Start Merge")
+                                .variant(ButtonVariant::Primary)
+                                .show(ui)
+                                .clicked()
+                            {
+                                let job_id = format!("job-{}", app.state.merge.jobs.len());
+                                let kind = app.state.merge.detected_kind.unwrap_or(StackKind::Hdr);
+                                let frames = app.state.merge.pending_frames.clone();
+                                app.state.merge.add_job(MergeJob {
+                                    id: job_id.clone(),
+                                    kind,
+                                    status: MergeJobStatus::Queued,
+                                    progress: 0.0,
+                                    phase: "Queued".to_string(),
+                                    frame_ids: frames,
+                                    result_photo_id: None,
+                                    error_message: None,
+                                    created_at_ms: 0,
+                                });
+                                app.state.merge.pending_frames.clear();
+                                app.navigate(NavAction::Push(
+                                    Route::MergeProgress,
+                                    RouteArgs::new().with_job_id(job_id),
+                                ));
+                            }
+                            if ThemedButton::new(cc, "Clear").show(ui).clicked() {
+                                app.state.merge.pending_frames.clear();
+                            }
+                        });
                     });
                 });
                 ui.add_space(cc.spacing("3"));
@@ -129,9 +122,7 @@ pub fn render(app: &mut MobileApp, ctx: &egui::Context) {    let tokens = app.to
                     }
                 }
 
-                if app.state.merge.jobs.is_empty()
-                    && app.state.merge.pending_frames.is_empty()
-                {
+                if app.state.merge.jobs.is_empty() && app.state.merge.pending_frames.is_empty() {
                     ui.vertical_centered(|ui| {
                         ui.add_space(cc.spacing("16"));
                         ui.label(cc.caption(
@@ -143,12 +134,7 @@ pub fn render(app: &mut MobileApp, ctx: &egui::Context) {    let tokens = app.to
         });
 }
 
-fn render_job_card(
-    app: &mut MobileApp,
-    ui: &mut egui::Ui,
-    cc: &ComponentContext,
-    job: &MergeJob,
-) {
+fn render_job_card(app: &mut MobileApp, ui: &mut egui::Ui, cc: &ComponentContext, job: &MergeJob) {
     ThemedCard::new(cc).show(ui, |ui| {
         ui.horizontal(|ui| {
             StackProgressRing::new(cc, job.progress).size(48.0).show(ui);
@@ -156,15 +142,12 @@ fn render_job_card(
 
             ui.vertical(|ui| {
                 ui.label(cc.body(format!("{:?} Merge", job.kind)));
-                ui.label(cc.caption(format!(
-                    "{} frames • {}",
-                    job.frame_ids.len(),
-                    job.phase
-                )));
+                ui.label(cc.caption(format!("{} frames • {}", job.frame_ids.len(), job.phase)));
             });
 
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                match job.status {
+            ui.with_layout(
+                egui::Layout::right_to_left(egui::Align::Center),
+                |ui| match job.status {
                     MergeJobStatus::Complete => {
                         if let Some(ref rid) = job.result_photo_id {
                             let rid = rid.clone();
@@ -192,8 +175,8 @@ fn render_job_card(
                     MergeJobStatus::Cancelled => {
                         ui.label(cc.caption("Cancelled"));
                     }
-                }
-            });
+                },
+            );
         });
     });
     ui.add_space(cc.spacing("2"));

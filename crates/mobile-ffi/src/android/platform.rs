@@ -66,10 +66,7 @@ impl Platform for AndroidPlatform {
         Ok(())
     }
 
-    fn pick_documents(
-        &self,
-        allow_multiple: bool,
-    ) -> Result<Vec<PickedDocument>, PlatformError> {
+    fn pick_documents(&self, allow_multiple: bool) -> Result<Vec<PickedDocument>, PlatformError> {
         // JNI: launch ACTION_OPEN_DOCUMENT intent via PictrixBridge
         log::info!("[Android] pick_documents (multiple={})", allow_multiple);
         Err(PlatformError::NotSupported(
@@ -153,13 +150,13 @@ impl Platform for AndroidPlatform {
         false
     }
 
-    fn show_progress_notification(
-        &self,
-        title: &str,
-        progress: f32,
-    ) -> Result<(), PlatformError> {
+    fn show_progress_notification(&self, title: &str, progress: f32) -> Result<(), PlatformError> {
         // JNI: call PictrixBridge.showProgressNotification(title, progress)
-        log::info!("[Android] notification: {} ({:.0}%)", title, progress * 100.0);
+        log::info!(
+            "[Android] notification: {} ({:.0}%)",
+            title,
+            progress * 100.0
+        );
         Ok(())
     }
 

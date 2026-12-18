@@ -4,7 +4,8 @@ use crate::app::MobileApp;
 use app_shell::NavAction;
 use design_tokens::semantic;
 
-pub fn render(app: &mut MobileApp, ctx: &egui::Context) {    let tokens = app.tokens.clone();
+pub fn render(app: &mut MobileApp, ctx: &egui::Context) {
+    let tokens = app.tokens.clone();
     let cc = design_components::ComponentContext::new(tokens.as_ref());
     egui::CentralPanel::default()
         .frame(egui::Frame::NONE.fill(cc.color(&semantic::surface::BACKGROUND)))
@@ -14,8 +15,7 @@ pub fn render(app: &mut MobileApp, ctx: &egui::Context) {    let tokens = app.to
             let available = ui.available_size();
 
             // Full-bleed image area
-            let (rect, response) =
-                ui.allocate_exact_size(available, egui::Sense::click_and_drag());
+            let (rect, response) = ui.allocate_exact_size(available, egui::Sense::click_and_drag());
 
             ui.painter()
                 .rect_filled(rect, 0.0, cc.color(&semantic::surface::BACKGROUND));

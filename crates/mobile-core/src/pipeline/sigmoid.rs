@@ -116,7 +116,7 @@ mod tests {
     fn test_sigmoid_black() {
         let params = SigmoidParams::default_mobile();
         let result = params.apply(0.0);
-        assert!(result >= 0.0 && result < 0.1);
+        assert!((0.0..0.1).contains(&result));
     }
 
     #[test]
@@ -173,7 +173,7 @@ mod tests {
         let n = neutral.apply(x);
         let d = default.apply(x);
         // Both should be valid outputs
-        assert!(n >= 0.0 && n <= 1.0);
-        assert!(d >= 0.0 && d <= 1.0);
+        assert!((0.0..=1.0).contains(&n));
+        assert!((0.0..=1.0).contains(&d));
     }
 }

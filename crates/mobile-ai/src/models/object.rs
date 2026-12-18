@@ -33,7 +33,12 @@ impl SubjectMaskEngine {
     ///
     /// The stub implementation returns an empty mask.
     pub fn segment(&self, _input: &[u8], width: u32, height: u32) -> SubjectMask {
-        log::info!("[AI] Subject masking: {}x{} model={}", width, height, self.model_id);
+        log::info!(
+            "[AI] Subject masking: {}x{} model={}",
+            width,
+            height,
+            self.model_id
+        );
 
         let mask_size = (width * height) as usize;
         SubjectMask {
@@ -109,13 +114,11 @@ mod tests {
     #[test]
     fn test_object_select_stub() {
         let engine = ObjectSelectEngine::new("sam2".to_string());
-        let points = vec![
-            ClickPoint {
-                x: 0.5,
-                y: 0.5,
-                positive: true,
-            },
-        ];
+        let points = vec![ClickPoint {
+            x: 0.5,
+            y: 0.5,
+            positive: true,
+        }];
         let mask = engine.select(&[], 100, 100, &points);
         assert_eq!(mask.width, 100);
     }

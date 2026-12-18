@@ -146,33 +146,21 @@ impl<'a> ThemedButton<'a> {
 }
 
 /// Convenience function for a primary button.
-pub fn primary_button(
-    ctx: &ComponentContext,
-    ui: &mut Ui,
-    label: impl Into<String>,
-) -> Response {
+pub fn primary_button(ctx: &ComponentContext, ui: &mut Ui, label: impl Into<String>) -> Response {
     ThemedButton::new(ctx, label)
         .variant(ButtonVariant::Primary)
         .show(ui)
 }
 
 /// Convenience function for a secondary button.
-pub fn secondary_button(
-    ctx: &ComponentContext,
-    ui: &mut Ui,
-    label: impl Into<String>,
-) -> Response {
+pub fn secondary_button(ctx: &ComponentContext, ui: &mut Ui, label: impl Into<String>) -> Response {
     ThemedButton::new(ctx, label)
         .variant(ButtonVariant::Secondary)
         .show(ui)
 }
 
 /// Convenience function for a danger button.
-pub fn danger_button(
-    ctx: &ComponentContext,
-    ui: &mut Ui,
-    label: impl Into<String>,
-) -> Response {
+pub fn danger_button(ctx: &ComponentContext, ui: &mut Ui, label: impl Into<String>) -> Response {
     ThemedButton::new(ctx, label)
         .variant(ButtonVariant::Danger)
         .show(ui)

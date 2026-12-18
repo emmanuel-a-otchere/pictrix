@@ -7,7 +7,8 @@ use design_components::card::ThemedCard;
 use design_tokens::semantic;
 use mobile_app::state::LibraryFilter;
 
-pub fn render(app: &mut MobileApp, ctx: &egui::Context) {    let tokens = app.tokens.clone();
+pub fn render(app: &mut MobileApp, ctx: &egui::Context) {
+    let tokens = app.tokens.clone();
     let cc = design_components::ComponentContext::new(tokens.as_ref());
     egui::CentralPanel::default()
         .frame(egui::Frame::NONE.fill(cc.color(&semantic::surface::BACKGROUND)))
@@ -54,10 +55,7 @@ pub fn render(app: &mut MobileApp, ctx: &egui::Context) {    let tokens = app.to
             // Selection action bar
             if !app.state.library.selection.is_empty() {
                 ui.horizontal(|ui| {
-                    ui.label(cc.caption(format!(
-                        "{} selected",
-                        app.state.library.selection.len()
-                    )));
+                    ui.label(cc.caption(format!("{} selected", app.state.library.selection.len())));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ThemedButton::new(cc, "Merge")
                             .variant(ButtonVariant::Primary)
@@ -78,7 +76,12 @@ pub fn render(app: &mut MobileApp, ctx: &egui::Context) {    let tokens = app.to
 
             // Photo grid
             egui::ScrollArea::vertical().show(ui, |ui| {
-                let photos: Vec<(String, String, Option<mobile_core::pipeline::stack::StackKind>, bool)> = app
+                let photos: Vec<(
+                    String,
+                    String,
+                    Option<mobile_core::pipeline::stack::StackKind>,
+                    bool,
+                )> = app
                     .state
                     .library
                     .visible_photos()

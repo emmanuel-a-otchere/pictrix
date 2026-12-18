@@ -11,16 +11,16 @@ pub mod raw_loader;
 pub mod sigmoid;
 pub mod stack;
 
+pub use alignment::{Alignment, Registration};
 pub use basicadj::{
     ExposureParams, HighlightReconstructionMethod, PointCurve, Treatment, WhiteBalance,
     MAX_POINT_CURVE_POINTS, MAX_TEMPERATURE_KELVIN, MIN_TEMPERATURE_KELVIN,
 };
-pub use alignment::{Alignment, Registration};
 pub use geometry::{apply_geometry, CropRect, Flip, GeometryTransform, Rotation};
 pub use noise::{apply_noise_reduction, DenoiseQuality, NoiseProfile, NoiseReductionParams};
 pub use raw_loader::{
-    is_raw_extension, CfaKind, CaptureMetadata, LoadedRaw, MockRawDecoder, RawDecoder, RawError,
+    is_raw_extension, CaptureMetadata, CfaKind, LoadedRaw, MockRawDecoder, RawDecoder, RawError,
     SensorSamples,
 };
 pub use sigmoid::SigmoidParams;
-pub use stack::{StackKind, StackOperation, StackInput, StackOutput, StackProgress};
+pub use stack::{StackInput, StackKind, StackOperation, StackOutput, StackProgress};

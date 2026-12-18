@@ -171,27 +171,35 @@ fn main() {
     let manifest_dir = env::var("CARGO_MANIFEST_DIR").unwrap();
     let tokens_dir = Path::new(&manifest_dir).join("tokens");
 
-    println!("cargo:rerun-if-changed={}", tokens_dir.join("primitive.json").display());
-    println!("cargo:rerun-if-changed={}", tokens_dir.join("semantic.json").display());
-    println!("cargo:rerun-if-changed={}", tokens_dir.join("themes.json").display());
+    println!(
+        "cargo:rerun-if-changed={}",
+        tokens_dir.join("primitive.json").display()
+    );
+    println!(
+        "cargo:rerun-if-changed={}",
+        tokens_dir.join("semantic.json").display()
+    );
+    println!(
+        "cargo:rerun-if-changed={}",
+        tokens_dir.join("themes.json").display()
+    );
 
     let primitive_path = tokens_dir.join("primitive.json");
-    let primitive_content = fs::read_to_string(&primitive_path)
-        .expect("Failed to read primitive.json");
-    let primitives: PrimitiveTokens = serde_json::from_str(&primitive_content)
-        .expect("Failed to parse primitive.json");
+    let primitive_content =
+        fs::read_to_string(&primitive_path).expect("Failed to read primitive.json");
+    let primitives: PrimitiveTokens =
+        serde_json::from_str(&primitive_content).expect("Failed to parse primitive.json");
 
     let semantic_path = tokens_dir.join("semantic.json");
-    let semantic_content = fs::read_to_string(&semantic_path)
-        .expect("Failed to read semantic.json");
-    let semantics: SemanticTokens = serde_json::from_str(&semantic_content)
-        .expect("Failed to parse semantic.json");
+    let semantic_content =
+        fs::read_to_string(&semantic_path).expect("Failed to read semantic.json");
+    let semantics: SemanticTokens =
+        serde_json::from_str(&semantic_content).expect("Failed to parse semantic.json");
 
     let themes_path = tokens_dir.join("themes.json");
-    let themes_content = fs::read_to_string(&themes_path)
-        .expect("Failed to read themes.json");
-    let themes_file: ThemesFile = serde_json::from_str(&themes_content)
-        .expect("Failed to parse themes.json");
+    let themes_content = fs::read_to_string(&themes_path).expect("Failed to read themes.json");
+    let themes_file: ThemesFile =
+        serde_json::from_str(&themes_content).expect("Failed to parse themes.json");
 
     generate_primitive_constants(&primitives, &out_dir);
     generate_semantic_constants(&semantics, &primitives, &out_dir);
@@ -225,7 +233,10 @@ fn generate_primitive_constants(primitives: &PrimitiveTokens, out_dir: &str) {
                 let (r, g, b) = hex_to_rgb(hex);
                 code.push_str(&format!(
                     "    pub const {}: (u8, u8, u8) = ({}, {}, {});\n",
-                    to_constant_name(name), r, g, b
+                    to_constant_name(name),
+                    r,
+                    g,
+                    b
                 ));
             }
             ColorValue::Scale(scale) => {
@@ -237,7 +248,10 @@ fn generate_primitive_constants(primitives: &PrimitiveTokens, out_dir: &str) {
                     let (r, g, b) = hex_to_rgb(hex);
                     code.push_str(&format!(
                         "        pub const {}: (u8, u8, u8) = ({}, {}, {});\n",
-                        to_constant_name(shade), r, g, b
+                        to_constant_name(shade),
+                        r,
+                        g,
+                        b
                     ));
                 }
                 code.push_str("    }\n");
@@ -255,7 +269,8 @@ fn generate_primitive_constants(primitives: &PrimitiveTokens, out_dir: &str) {
         let value = &primitives.spacing[name];
         code.push_str(&format!(
             "    pub const {}: f32 = {};\n",
-            to_constant_name(name), format_f32(*value)
+            to_constant_name(name),
+            format_f32(*value)
         ));
     }
     code.push_str("}\n\n");
@@ -269,7 +284,8 @@ fn generate_primitive_constants(primitives: &PrimitiveTokens, out_dir: &str) {
         let value = &primitives.radius[name];
         code.push_str(&format!(
             "    pub const {}: f32 = {};\n",
-            to_constant_name(name), format_f32(*value)
+            to_constant_name(name),
+            format_f32(*value)
         ));
     }
     code.push_str("}\n\n");
@@ -283,7 +299,8 @@ fn generate_primitive_constants(primitives: &PrimitiveTokens, out_dir: &str) {
         let value = &primitives.font_size[name];
         code.push_str(&format!(
             "    pub const {}: f32 = {};\n",
-            to_constant_name(name), format_f32(*value)
+            to_constant_name(name),
+            format_f32(*value)
         ));
     }
     code.push_str("}\n\n");
@@ -297,7 +314,8 @@ fn generate_primitive_constants(primitives: &PrimitiveTokens, out_dir: &str) {
         let value = &primitives.font_weight[name];
         code.push_str(&format!(
             "    pub const {}: u16 = {};\n",
-            to_constant_name(name), value
+            to_constant_name(name),
+            value
         ));
     }
     code.push_str("}\n\n");
@@ -311,7 +329,8 @@ fn generate_primitive_constants(primitives: &PrimitiveTokens, out_dir: &str) {
         let value = &primitives.duration[name];
         code.push_str(&format!(
             "    pub const {}: f32 = {};\n",
-            to_constant_name(name), format_f32(*value)
+            to_constant_name(name),
+            format_f32(*value)
         ));
     }
     code.push_str("}\n\n");
@@ -325,7 +344,8 @@ fn generate_primitive_constants(primitives: &PrimitiveTokens, out_dir: &str) {
         let value = &primitives.opacity[name];
         code.push_str(&format!(
             "    pub const {}: f32 = {};\n",
-            to_constant_name(name), format_f32(*value)
+            to_constant_name(name),
+            format_f32(*value)
         ));
     }
     code.push_str("}\n\n");
@@ -339,7 +359,8 @@ fn generate_primitive_constants(primitives: &PrimitiveTokens, out_dir: &str) {
         let value = &primitives.elevation[name];
         code.push_str(&format!(
             "    pub const {}: f32 = {};\n",
-            to_constant_name(name), format_f32(*value)
+            to_constant_name(name),
+            format_f32(*value)
         ));
     }
     code.push_str("}\n");
@@ -433,7 +454,10 @@ fn generate_theme_constants(themes_file: &ThemesFile, primitives: &PrimitiveToke
                 let resolved = resolve_palette_value(value, primitives);
                 code.push_str(&format!("        {}: {},\n", field_name, resolved));
             } else {
-                code.push_str(&format!("        {}: ColorValue::Rgb(0, 0, 0),\n", field_name));
+                code.push_str(&format!(
+                    "        {}: ColorValue::Rgb(0, 0, 0),\n",
+                    field_name
+                ));
             }
         }
 

@@ -50,12 +50,7 @@ impl GhostDetectEngine {
     /// The stub implementation returns no ghosts.
     /// A real implementation would run segmentation on each frame
     /// and identify regions that differ across the bracket.
-    pub fn detect(
-        &self,
-        frames: &[&[u8]],
-        width: u32,
-        height: u32,
-    ) -> GhostDetectionResult {
+    pub fn detect(&self, frames: &[&[u8]], width: u32, height: u32) -> GhostDetectionResult {
         log::info!(
             "[AI] Ghost detection: {} frames {}x{} model={}",
             frames.len(),
@@ -90,12 +85,7 @@ impl AlignmentRefineEngine {
     ///
     /// Returns refined (dx, dy) offsets for each frame.
     /// The stub implementation returns zero offsets.
-    pub fn refine(
-        &self,
-        frame_count: usize,
-        _width: u32,
-        _height: u32,
-    ) -> Vec<(f32, f32)> {
+    pub fn refine(&self, frame_count: usize, _width: u32, _height: u32) -> Vec<(f32, f32)> {
         log::info!(
             "[AI] Alignment refinement: {} frames model={}",
             frame_count,
