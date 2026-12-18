@@ -69,12 +69,7 @@ pub fn render(app: &mut MobileApp, ctx: &egui::Context) {
                                 .show(ui)
                                 .clicked()
                             {
-                                app.state.merge.update_job(
-                                    &job.id,
-                                    MergeJobStatus::Cancelled,
-                                    job.progress,
-                                    "Cancelled",
-                                );
+                                app.cancel_merge_job(&job.id);
                             }
                         }
                         MergeJobStatus::Complete => {

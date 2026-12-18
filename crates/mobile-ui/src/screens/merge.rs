@@ -51,19 +51,27 @@ pub fn render(app: &mut MobileApp, ctx: &egui::Context) {
                             {
                                 let job_id = format!("job-{}", app.state.merge.jobs.len());
                                 let kind = app.state.merge.detected_kind.unwrap_or(StackKind::Hdr);
-                                let frames = app.state.merge.pending_frames.clone();
+                                let frame_ids = app.state.merge.pending_frames.clone();
+
+                                // Load frame data from library photos
+                                let frames_data = load_stack_frames(&app.state, &frame_ids, kind);
+
                                 app.state.merge.add_job(MergeJob {
                                     id: job_id.clone(),
                                     kind,
                                     status: MergeJobStatus::Queued,
                                     progress: 0.0,
                                     phase: "Queued".to_string(),
-                                    frame_ids: frames,
+                                    frame_ids,
                                     result_photo_id: None,
                                     error_message: None,
                                     created_at_ms: 0,
                                 });
                                 app.state.merge.pending_frames.clear();
+
+                                // Execute the merge in the background
+                                app.execute_merge_job(&job_id, frames_data);
+
                                 app.navigate(NavAction::Push(
                                     Route::MergeProgress,
                                     RouteArgs::new().with_job_id(job_id),
@@ -180,4 +188,70 @@ fn render_job_card(app: &mut MobileApp, ui: &mut egui::Ui, cc: &ComponentContext
         });
     });
     ui.add_space(cc.spacing("2"));
+}
+
+/// Load StackFrame data from library photos.
+///
+/// In a real implementation, this would decode the image files.
+/// For now, generates synthetic gradient data based on photo metadata
+/// so the stacking pipeline can be exercised end-to-end.
+fn load_stack_frames(
+    state: &mobile_app::state::AppState,
+    frame_ids: &[String],
+    kind: StackKind,
+) -> Vec<mobile_core::pipeline::stack::StackFrame> {
+    use mobile_core::pipeline::stack::{FrameExposure, StackFrame};
+
+    frame_ids
+        .iter()
+        .enumerate()
+        .filter_map(|(i, id)| {
+            let photo = state.library.get_photo(id)?;
+            let width = if photo.width > 0 { photo.width } else { 64 };
+            let height = if photo.height > 0 { photo.height } else { 64 };
+            let pixel_count = (width * height * 3) as usize;
+
+            // Generate synthetic gradient data with per-frame variation
+            let ev_offset = match kind {
+                StackKind::Hdr => (i as f32 - frame_ids.len() as f32 / 2.0) * 2.0,
+                _ => 0.0,
+            };
+            let focus_dist = match kind {
+                StackKind::Focus => Some(0.5 + i as f32 * 0.5),
+                _ => None,
+            };
+
+            let mut data = Vec::with_capacity(pixel_count);
+            for y in 0..height {
+                for x in 0..width {
+                    let r = (x as f32 / width as f32) * (1.0 + ev_offset * 0.1);
+                    let g = (y as f32 / height as f32) * (1.0 + ev_offset * 0.1);
+                    let b = 0.5 + (i as f32 * 0.1);
+                    data.push(r.clamp(0.0, 1.0));
+                    data.push(g.clamp(0.0, 1.0));
+                    data.push(b.clamp(0.0, 1.0));
+                }
+            }
+
+            let exposure = match kind {
+                StackKind::Hdr | StackKind::Night => Some(FrameExposure {
+                    shutter_seconds: 1.0 / 125.0,
+                    iso: 100.0 + i as f32 * 50.0,
+                    aperture: 1.8,
+                    ev_compensation: ev_offset,
+                }),
+                _ => None,
+            };
+
+            Some(StackFrame {
+                id: id.clone(),
+                data,
+                width,
+                height,
+                exposure,
+                focus_distance: focus_dist,
+                timestamp_ms: photo.timestamp_ms,
+            })
+        })
+        .collect()
 }
