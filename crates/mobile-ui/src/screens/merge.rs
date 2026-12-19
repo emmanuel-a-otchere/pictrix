@@ -192,9 +192,8 @@ fn render_job_card(app: &mut MobileApp, ui: &mut egui::Ui, cc: &ComponentContext
 
 /// Load StackFrame data from library photos.
 ///
-/// In a real implementation, this would decode the image files.
-/// For now, generates synthetic gradient data based on photo metadata
-/// so the stacking pipeline can be exercised end-to-end.
+/// Attempts to decode the actual image file from the photo's path.
+/// Falls back to synthetic gradient data if the file cannot be loaded.
 fn load_stack_frames(
     state: &mobile_app::state::AppState,
     frame_ids: &[String],
@@ -207,11 +206,7 @@ fn load_stack_frames(
         .enumerate()
         .filter_map(|(i, id)| {
             let photo = state.library.get_photo(id)?;
-            let width = if photo.width > 0 { photo.width } else { 64 };
-            let height = if photo.height > 0 { photo.height } else { 64 };
-            let pixel_count = (width * height * 3) as usize;
 
-            // Generate synthetic gradient data with per-frame variation
             let ev_offset = match kind {
                 StackKind::Hdr => (i as f32 - frame_ids.len() as f32 / 2.0) * 2.0,
                 _ => 0.0,
@@ -220,6 +215,28 @@ fn load_stack_frames(
                 StackKind::Focus => Some(0.5 + i as f32 * 0.5),
                 _ => None,
             };
+
+            let exposure = match kind {
+                StackKind::Hdr | StackKind::Night => Some(FrameExposure {
+                    shutter_seconds: 1.0 / 125.0,
+                    iso: 100.0 + i as f32 * 50.0,
+                    aperture: 1.8,
+                    ev_compensation: ev_offset,
+                }),
+                _ => None,
+            };
+
+            // Try to load the actual image file
+            if let Some(frame) =
+                try_load_image_file(&photo.path, id, exposure, focus_dist, photo.timestamp_ms)
+            {
+                return Some(frame);
+            }
+
+            // Fall back to synthetic gradient data
+            let width = if photo.width > 0 { photo.width } else { 64 };
+            let height = if photo.height > 0 { photo.height } else { 64 };
+            let pixel_count = (width * height * 3) as usize;
 
             let mut data = Vec::with_capacity(pixel_count);
             for y in 0..height {
@@ -233,16 +250,6 @@ fn load_stack_frames(
                 }
             }
 
-            let exposure = match kind {
-                StackKind::Hdr | StackKind::Night => Some(FrameExposure {
-                    shutter_seconds: 1.0 / 125.0,
-                    iso: 100.0 + i as f32 * 50.0,
-                    aperture: 1.8,
-                    ev_compensation: ev_offset,
-                }),
-                _ => None,
-            };
-
             Some(StackFrame {
                 id: id.clone(),
                 data,
@@ -254,4 +261,79 @@ fn load_stack_frames(
             })
         })
         .collect()
+}
+
+/// Attempt to load and decode an image file into a StackFrame.
+///
+/// Returns None if the file doesn't exist or can't be decoded.
+/// Images are downscaled to max 512px wide for processing speed.
+fn try_load_image_file(
+    path: &str,
+    id: &str,
+    exposure: Option<mobile_core::pipeline::stack::FrameExposure>,
+    focus_distance: Option<f32>,
+    timestamp_ms: u64,
+) -> Option<mobile_core::pipeline::stack::StackFrame> {
+    use image::GenericImageView;
+    use mobile_core::pipeline::stack::StackFrame;
+    use std::path::Path;
+
+    let path = Path::new(path);
+    if !path.exists() {
+        return None;
+    }
+
+    let img = image::open(path).ok()?;
+    let (orig_width, orig_height) = img.dimensions();
+
+    // Downscale to max 512px wide for processing speed
+    const MAX_WIDTH: u32 = 512;
+    let (width, height) = if orig_width > MAX_WIDTH {
+        let scale = MAX_WIDTH as f32 / orig_width as f32;
+        (MAX_WIDTH, (orig_height as f32 * scale) as u32)
+    } else {
+        (orig_width, orig_height)
+    };
+
+    let rgb = img.to_rgb8();
+    let mut data = Vec::with_capacity((width * height * 3) as usize);
+
+    for y in 0..height {
+        for x in 0..width {
+            let src_x = if width == orig_width {
+                x
+            } else {
+                (x as f32 * orig_width as f32 / width as f32) as u32
+            };
+            let src_y = if height == orig_height {
+                y
+            } else {
+                (y as f32 * orig_height as f32 / height as f32) as u32
+            };
+            let pixel = rgb.get_pixel(src_x.min(orig_width - 1), src_y.min(orig_height - 1));
+            data.push(srgb_to_linear(pixel[0]));
+            data.push(srgb_to_linear(pixel[1]));
+            data.push(srgb_to_linear(pixel[2]));
+        }
+    }
+
+    Some(StackFrame {
+        id: id.to_string(),
+        data,
+        width,
+        height,
+        exposure,
+        focus_distance,
+        timestamp_ms,
+    })
+}
+
+/// Convert an sRGB u8 value to linear f32 (0.0-1.0).
+fn srgb_to_linear(value: u8) -> f32 {
+    let srgb = value as f32 / 255.0;
+    if srgb <= 0.04045 {
+        srgb / 12.92
+    } else {
+        ((srgb + 0.055) / 1.055).powf(2.4)
+    }
 }
