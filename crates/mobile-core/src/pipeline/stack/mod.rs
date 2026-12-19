@@ -26,6 +26,7 @@ pub use hdr::HdrStack;
 pub use night::NightStack;
 pub use panorama::PanoramaStack;
 
+use crate::raster::{MasterSamples, RasterSourceKind};
 use serde::{Deserialize, Serialize};
 
 /// Classification of stacking operation types.
@@ -121,7 +122,7 @@ impl StackKind {
 pub struct StackFrame {
     /// Unique identifier for this frame.
     pub id: String,
-    /// Image data as linear f32 RGB, row-major, 3 channels interleaved.
+    /// Image data as linear-sRGB f32 RGB, row-major, 3 channels interleaved.
     pub data: Vec<f32>,
     /// Image width in pixels.
     pub width: u32,
@@ -133,6 +134,7 @@ pub struct StackFrame {
     pub focus_distance: Option<f32>,
     /// Capture timestamp (for burst/night ordering).
     pub timestamp_ms: u64,
+    pub source_kind: RasterSourceKind,
 }
 
 /// Exposure metadata for a frame.
@@ -164,6 +166,23 @@ pub struct StackInput {
     pub frames: Vec<StackFrame>,
     /// Operation-specific options (JSON-serialized).
     pub options: StackOptions,
+}
+
+impl StackInput {
+    pub fn source_kind(&self) -> Result<RasterSourceKind, StackError> {
+        let first = self.frames.first().ok_or_else(|| {
+            StackError::ProcessingFailed("Stack has no source frames".to_string())
+        })?;
+        for frame in &self.frames[1..] {
+            if frame.source_kind != first.source_kind {
+                return Err(StackError::MixedSourceKinds {
+                    expected: first.source_kind,
+                    actual: frame.source_kind,
+                });
+            }
+        }
+        Ok(first.source_kind)
+    }
 }
 
 /// Operation-specific options for stacking.
@@ -202,7 +221,7 @@ pub enum PanoramaProjection {
 /// Output from a stacking operation.
 #[derive(Clone, Debug)]
 pub struct StackOutput {
-    /// The merged image data as linear f32 RGB.
+    /// The merged image data as linear-sRGB f32 RGB.
     pub data: Vec<f32>,
     /// Output width in pixels.
     pub width: u32,
@@ -216,6 +235,19 @@ pub struct StackOutput {
     pub elapsed_ms: u64,
     /// Operation-specific metadata.
     pub metadata: StackMetadata,
+    pub source_kind: RasterSourceKind,
+}
+
+impl StackOutput {
+    pub fn master_samples(&self) -> MasterSamples {
+        match self.kind {
+            StackKind::Panorama => match self.source_kind {
+                RasterSourceKind::Raw | RasterSourceKind::SceneRaster => MasterSamples::Float32,
+                RasterSourceKind::Rendered => MasterSamples::Integer16,
+            },
+            _ => MasterSamples::Float32,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -372,6 +404,12 @@ pub enum StackError {
     #[error("Missing required metadata: {0}")]
     MissingMetadata(String),
 
+    #[error("Mixed merge source kinds: expected {expected:?}, got {actual:?}")]
+    MixedSourceKinds {
+        expected: RasterSourceKind,
+        actual: RasterSourceKind,
+    },
+
     #[error("Alignment failed: {0}")]
     AlignmentFailed(String),
 
@@ -505,5 +543,77 @@ mod tests {
             actual: "200x200".to_string(),
         };
         assert!(err.to_string().contains("dimension mismatch"));
+    }
+
+    fn output(kind: StackKind, source_kind: RasterSourceKind) -> StackOutput {
+        StackOutput {
+            data: vec![0.0; 3],
+            width: 1,
+            height: 1,
+            kind,
+            source_kind,
+            frame_count: 2,
+            elapsed_ms: 0,
+            metadata: StackMetadata::default(),
+        }
+    }
+
+    #[test]
+    fn master_samples_match_each_stack_format_contract() {
+        for kind in [
+            StackKind::Hdr,
+            StackKind::Focus,
+            StackKind::Burst,
+            StackKind::Night,
+        ] {
+            for source_kind in [
+                RasterSourceKind::Raw,
+                RasterSourceKind::SceneRaster,
+                RasterSourceKind::Rendered,
+            ] {
+                assert_eq!(
+                    output(kind, source_kind).master_samples(),
+                    MasterSamples::Float32
+                );
+            }
+        }
+        for source_kind in [RasterSourceKind::Raw, RasterSourceKind::SceneRaster] {
+            assert_eq!(
+                output(StackKind::Panorama, source_kind).master_samples(),
+                MasterSamples::Float32
+            );
+        }
+        assert_eq!(
+            output(StackKind::Panorama, RasterSourceKind::Rendered).master_samples(),
+            MasterSamples::Integer16
+        );
+    }
+
+    #[test]
+    fn stack_input_rejects_mixed_source_classifications() {
+        let frame = |id: &str, source_kind| StackFrame {
+            id: id.to_string(),
+            data: vec![0.0; 3],
+            width: 1,
+            height: 1,
+            exposure: None,
+            focus_distance: None,
+            timestamp_ms: 0,
+            source_kind,
+        };
+        let input = StackInput {
+            frames: vec![
+                frame("raw", RasterSourceKind::Raw),
+                frame("rendered", RasterSourceKind::Rendered),
+            ],
+            options: StackOptions::default(),
+        };
+        assert!(matches!(
+            input.source_kind(),
+            Err(StackError::MixedSourceKinds {
+                expected: RasterSourceKind::Raw,
+                actual: RasterSourceKind::Rendered
+            })
+        ));
     }
 }

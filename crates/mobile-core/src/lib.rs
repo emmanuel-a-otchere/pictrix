@@ -11,6 +11,7 @@
 //! This crate has NO dependencies on GPU, AI, UI, or FFI crates.
 
 pub mod color_math;
+mod icc;
 pub mod matrix;
 pub mod pipeline;
 pub mod raster;

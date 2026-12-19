@@ -131,6 +131,7 @@ impl StackOperation for HdrStack {
     ) -> Result<StackOutput, StackError> {
         let start = Instant::now();
         self.validate(input)?;
+        let source_kind = input.source_kind()?;
 
         let total_frames = input.frames.len();
         let first = &input.frames[0];
@@ -231,6 +232,7 @@ impl StackOperation for HdrStack {
             width,
             height,
             kind: StackKind::Hdr,
+            source_kind,
             frame_count: total_frames,
             elapsed_ms: start.elapsed().as_millis() as u64,
             metadata: StackMetadata {
@@ -261,6 +263,7 @@ mod tests {
                 ev_compensation: ev,
             }),
             focus_distance: None,
+            source_kind: crate::raster::RasterSourceKind::Rendered,
             timestamp_ms: 0,
         }
     }

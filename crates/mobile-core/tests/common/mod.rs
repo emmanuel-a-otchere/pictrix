@@ -65,6 +65,7 @@ pub fn load_jpeg_as_stack_frame(
             }),
             focus_distance: None,
             timestamp_ms,
+            source_kind: mobile_core::raster::RasterSourceKind::Rendered,
         },
         filename,
     })
@@ -149,5 +150,6 @@ pub fn downscale_frame(frame: &StackFrame, target_width: u32) -> StackFrame {
         exposure: frame.exposure,
         focus_distance: frame.focus_distance,
         timestamp_ms: frame.timestamp_ms,
+        source_kind: frame.source_kind,
     }
 }

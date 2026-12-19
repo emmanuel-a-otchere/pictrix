@@ -333,4 +333,89 @@ mod tests {
         let platform = StubPlatform::temp();
         assert!(platform.available_storage_bytes().unwrap() > 0);
     }
+
+    fn merge_output(
+        kind: mobile_core::pipeline::stack::StackKind,
+        source_kind: mobile_core::raster::RasterSourceKind,
+        data: Vec<f32>,
+    ) -> mobile_core::pipeline::stack::StackOutput {
+        mobile_core::pipeline::stack::StackOutput {
+            data,
+            width: 2,
+            height: 1,
+            kind,
+            source_kind,
+            frame_count: 2,
+            elapsed_ms: 0,
+            metadata: mobile_core::pipeline::stack::StackMetadata::default(),
+        }
+    }
+
+    #[test]
+    fn merge_service_saves_float_focus_master_that_develop_reopens() {
+        use mobile_app::services::MergeService;
+        use mobile_core::pipeline::basicadj::ExposureParams;
+        use mobile_core::pipeline::develop::develop_image;
+        use mobile_core::pipeline::geometry::GeometryTransform;
+        use mobile_core::pipeline::stack::StackKind;
+        use mobile_core::raster::{RasterImage, RasterSourceKind};
+        use std::sync::Arc;
+
+        let root = std::env::temp_dir().join(format!("pictrix-focus-tiff-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let service = MergeService::new(Arc::new(StubPlatform::new(root.clone())));
+        let output = merge_output(
+            StackKind::Focus,
+            RasterSourceKind::Rendered,
+            vec![0.1, 0.2, 0.3, 2.0, 4.0, 0.5],
+        );
+        let saved = service.save_output(&output, "FocusJob").unwrap();
+        assert_eq!(saved.format, "tiff");
+        assert!(saved.name.ends_with(".tiff"));
+
+        let reopened = RasterImage::from_path(Path::new(&saved.path), 0).unwrap();
+        assert_eq!(reopened.source_kind, RasterSourceKind::SceneRaster);
+        let developed = develop_image(
+            &reopened,
+            &ExposureParams::neutral(),
+            &GeometryTransform::identity(),
+            0,
+        )
+        .unwrap();
+        for (actual, expected) in developed.data.iter().zip(&output.data) {
+            assert!(
+                (actual - expected).abs() < 0.00003,
+                "{actual} != {expected}"
+            );
+        }
+        assert!(developed.data[3] > 1.0 && developed.data[4] > 1.0);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn merge_service_saves_rendered_panorama_as_integer_tiff() {
+        use mobile_app::services::MergeService;
+        use mobile_core::pipeline::stack::StackKind;
+        use mobile_core::raster::{RasterImage, RasterSourceKind};
+        use std::sync::Arc;
+
+        let root = std::env::temp_dir().join(format!("pictrix-pano-tiff-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let service = MergeService::new(Arc::new(StubPlatform::new(root.clone())));
+        let output = merge_output(
+            StackKind::Panorama,
+            RasterSourceKind::Rendered,
+            vec![0.1, 0.2, 0.3, 0.5, 0.25, 0.125],
+        );
+        let saved = service.save_output(&output, "PanoJob").unwrap();
+        let reopened = RasterImage::from_path(Path::new(&saved.path), 0).unwrap();
+        assert_eq!(reopened.source_kind, RasterSourceKind::Rendered);
+        for (actual, expected) in reopened.data.iter().zip(&output.data) {
+            assert!(
+                (actual - expected).abs() < 0.00004,
+                "{actual} != {expected}"
+            );
+        }
+        std::fs::remove_dir_all(root).unwrap();
+    }
 }
