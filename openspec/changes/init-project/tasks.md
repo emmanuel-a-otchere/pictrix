@@ -2,9 +2,10 @@
 
 ## Current implementation status
 
-- Focus stacking now has CPU Laplacian-pyramid fusion, cube-root encoding, salience selection, translation registration, ringing suppression, and relative depth/confidence metadata with synthetic tests. Homography focus-breathing correction, automatic bracket grouping, GPU acceleration, focus peaking, and floating-point Rec.2020 TIFF output remain open.
-- Panorama now has a CPU rectilinear/perspective baseline with multiscale Harris features, orientation descriptors, ratio/mutual matching, RANSAC homography verification, match-based exposure gains, multi-band blending, and largest-covered-rectangle cropping. SIFT, KD-tree matching, camera solving, cylindrical/spherical projection, max-flow seams, tiled/GPU compositing, guided capture, live preview, and TIFF output remain open.
+- Focus stacking now has CPU Laplacian-pyramid fusion, cube-root encoding, salience selection, translation registration, ringing suppression, and relative depth/confidence metadata with synthetic tests. Homography focus-breathing correction, automatic bracket grouping, GPU acceleration, and focus peaking remain open.
+- Panorama now has a CPU rectilinear/perspective baseline with multiscale Harris features, orientation descriptors, ratio/mutual matching, RANSAC homography verification, match-based exposure gains, multi-band blending, and largest-covered-rectangle cropping. SIFT, KD-tree matching, camera solving, cylindrical/spherical projection, max-flow seams, tiled/GPU compositing, guided capture, and live preview remain open.
 - Merge jobs use operation-specific defaults and real decoded library images. Missing capture metadata and decode failures are reported instead of replaced with synthetic frames. Checkboxes below remain unchecked when any part of a task is outstanding.
+- Merge masters now use linear Rec.2020 TIFF with an embedded ICC profile: float32 for HDR, focus, burst, night, and RAW/scene-raster panorama, and 16-bit for rendered panorama. TIFF decoding preserves HDR values and converts Rec.2020 back to the shared linear-sRGB working space so Develop reopens the saved master.
 
 ## 1. Repository & Workspace Setup
 

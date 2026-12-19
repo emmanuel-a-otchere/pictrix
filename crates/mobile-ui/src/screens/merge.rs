@@ -222,8 +222,9 @@ fn load_stack_frames(
     frame_ids: &[String],
     kind: StackKind,
 ) -> Result<Vec<mobile_core::pipeline::stack::StackFrame>, String> {
+    use mobile_core::pipeline::raw_loader::is_raw_extension;
     use mobile_core::pipeline::stack::StackFrame;
-    use mobile_core::raster::RasterImage;
+    use mobile_core::raster::{RasterImage, RasterSourceKind};
     use std::path::Path;
 
     let mut frames = Vec::with_capacity(frame_ids.len());
@@ -234,6 +235,11 @@ fn load_stack_frames(
             .ok_or_else(|| format!("Photo {id} is no longer in the library"))?;
         let image = RasterImage::from_path(Path::new(&photo.path), 512)
             .map_err(|error| format!("Could not decode {}: {error}", photo.name))?;
+        let source_kind = if is_raw_extension(Path::new(&photo.path)) {
+            RasterSourceKind::Raw
+        } else {
+            image.source_kind
+        };
         let metadata = photo.capture_metadata.as_ref();
         let exposure = match kind {
             StackKind::Hdr => Some(
@@ -258,6 +264,7 @@ fn load_stack_frames(
             exposure,
             focus_distance,
             timestamp_ms: photo.timestamp_ms,
+            source_kind,
         });
     }
     Ok(frames)

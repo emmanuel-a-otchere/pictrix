@@ -71,6 +71,7 @@ impl StackOperation for PanoramaStack {
     ) -> Result<StackOutput, StackError> {
         let start = Instant::now();
         self.validate(input)?;
+        let source_kind = input.source_kind()?;
         let total_frames = input.frames.len();
         let projection = input.options.pano_projection.unwrap_or(self.projection);
         let result = crate::pipeline::panorama::stitch(input, projection, progress)?;
@@ -87,6 +88,7 @@ impl StackOperation for PanoramaStack {
             width: result.width,
             height: result.height,
             kind: StackKind::Panorama,
+            source_kind,
             frame_count: total_frames,
             elapsed_ms: start.elapsed().as_millis() as u64,
             metadata: StackMetadata {
@@ -153,6 +155,7 @@ mod tests {
             height,
             exposure: None,
             focus_distance: None,
+            source_kind: crate::raster::RasterSourceKind::Rendered,
             timestamp_ms: 0,
         }
     }
@@ -204,6 +207,40 @@ mod tests {
         );
         assert!(output.data.iter().all(|value| value.is_finite()));
         assert!(output.metadata.pano_seam_quality.unwrap() > 0.0);
+        assert_eq!(
+            output.source_kind,
+            crate::raster::RasterSourceKind::Rendered
+        );
+        assert_eq!(
+            output.master_samples(),
+            crate::raster::MasterSamples::Integer16
+        );
+    }
+
+    #[test]
+    fn scene_sources_produce_float_masters_and_mixed_sources_are_rejected() {
+        for source_kind in [
+            crate::raster::RasterSourceKind::Raw,
+            crate::raster::RasterSourceKind::SceneRaster,
+        ] {
+            let mut input = overlapping_input();
+            for frame in &mut input.frames {
+                frame.source_kind = source_kind;
+            }
+            let output = PanoramaStack::new().execute(&input, &mut |_| {}).unwrap();
+            assert_eq!(output.source_kind, source_kind);
+            assert_eq!(
+                output.master_samples(),
+                crate::raster::MasterSamples::Float32
+            );
+        }
+
+        let mut input = overlapping_input();
+        input.frames[0].source_kind = crate::raster::RasterSourceKind::Raw;
+        assert!(matches!(
+            PanoramaStack::new().execute(&input, &mut |_| {}),
+            Err(StackError::MixedSourceKinds { .. })
+        ));
     }
 
     #[test]

@@ -120,6 +120,7 @@ impl StackOperation for BurstStack {
     ) -> Result<StackOutput, StackError> {
         let start = Instant::now();
         self.validate(input)?;
+        let source_kind = input.source_kind()?;
 
         let total_frames = input.frames.len();
         let first = &input.frames[0];
@@ -244,6 +245,7 @@ impl StackOperation for BurstStack {
             width: out_width as u32,
             height: out_height as u32,
             kind: StackKind::Burst,
+            source_kind,
             frame_count: total_frames,
             elapsed_ms: start.elapsed().as_millis() as u64,
             metadata: StackMetadata {
@@ -289,6 +291,7 @@ mod tests {
             height,
             exposure: None,
             focus_distance: None,
+            source_kind: crate::raster::RasterSourceKind::Rendered,
             timestamp_ms: 0,
         }
     }

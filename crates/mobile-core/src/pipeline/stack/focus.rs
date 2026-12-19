@@ -452,6 +452,7 @@ impl StackOperation for FocusStack {
     ) -> Result<StackOutput, StackError> {
         let start = Instant::now();
         self.validate(input)?;
+        let source_kind = input.source_kind()?;
         let frames = ordered_frames(input);
         let total_frames = frames.len();
         let reference_index = total_frames / 2;
@@ -535,6 +536,7 @@ impl StackOperation for FocusStack {
             width: reference.width,
             height: reference.height,
             kind: StackKind::Focus,
+            source_kind,
             frame_count: total_frames,
             elapsed_ms: start.elapsed().as_millis() as u64,
             metadata: StackMetadata {
@@ -565,6 +567,7 @@ mod tests {
             height: height as u32,
             exposure: None,
             focus_distance: Some(focus_distance),
+            source_kind: crate::raster::RasterSourceKind::Rendered,
             timestamp_ms: 0,
         }
     }

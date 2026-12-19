@@ -151,6 +151,7 @@ mod tests {
             height: 32,
             exposure: None,
             focus_distance: None,
+            source_kind: crate::raster::RasterSourceKind::Rendered,
             timestamp_ms: 0,
         }
     }

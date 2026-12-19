@@ -293,12 +293,12 @@ impl MergeService {
         let image = RasterImage::new(output.width, output.height, output.data.clone())
             .map_err(|error| MergeError::ProcessingFailed(error.to_string()))?;
         let bytes = image
-            .encode_png()
+            .encode_tiff(output.master_samples())
             .map_err(|error| MergeError::ProcessingFailed(error.to_string()))?;
-        let name = format!("pictrix-{}-{}.png", output.kind.label(), job_id)
+        let name = format!("pictrix-{}-{}.tiff", output.kind.label(), job_id)
             .replace(' ', "-")
             .to_lowercase();
-        let saved = self.platform.save_library_document(&bytes, &name, "png")?;
+        let saved = self.platform.save_library_document(&bytes, &name, "tiff")?;
         Ok(LibraryPhoto {
             id: saved.photo_id,
             name: saved.original_name,

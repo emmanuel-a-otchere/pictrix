@@ -124,6 +124,7 @@ impl StackOperation for NightStack {
     ) -> Result<StackOutput, StackError> {
         let start = Instant::now();
         self.validate(input)?;
+        let source_kind = input.source_kind()?;
 
         let total_frames = input.frames.len();
         let first = &input.frames[0];
@@ -262,6 +263,7 @@ impl StackOperation for NightStack {
             width: first.width,
             height: first.height,
             kind: StackKind::Night,
+            source_kind,
             frame_count: total_frames,
             elapsed_ms: start.elapsed().as_millis() as u64,
             metadata: StackMetadata {
@@ -297,6 +299,7 @@ mod tests {
             height,
             exposure: None,
             focus_distance: None,
+            source_kind: crate::raster::RasterSourceKind::Rendered,
             timestamp_ms: 0,
         }
     }
@@ -374,6 +377,7 @@ mod tests {
                 height,
                 exposure: None,
                 focus_distance: None,
+                source_kind: crate::raster::RasterSourceKind::Rendered,
                 timestamp_ms: i as u64,
             });
         }
