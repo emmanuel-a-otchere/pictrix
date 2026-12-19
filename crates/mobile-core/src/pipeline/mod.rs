@@ -5,8 +5,11 @@
 
 pub mod alignment;
 pub mod basicadj;
+pub mod develop;
 pub mod geometry;
 pub mod noise;
+pub(crate) mod panorama;
+pub(crate) mod pyramid;
 pub mod raw_loader;
 pub mod sigmoid;
 pub mod stack;

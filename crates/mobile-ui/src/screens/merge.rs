@@ -35,9 +35,29 @@ pub fn render(app: &mut MobileApp, ctx: &egui::Context) {
             });
             ui.add_space(cc.spacing("3"));
 
+            if let Some(error) = app.state.merge.last_error.clone() {
+                ui.colored_label(cc.color(&semantic::feedback::DANGER), error);
+                ui.add_space(cc.spacing("2"));
+            }
+
             // Pending frames banner
             if !app.state.merge.pending_frames.is_empty() {
                 ThemedCard::new(cc).show(ui, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(cc.caption("Stack type"));
+                        for kind in StackKind::ALL {
+                            let selected = app.state.merge.detected_kind == Some(kind);
+                            let button = if selected {
+                                ThemedButton::new(cc, kind.label()).variant(ButtonVariant::Primary)
+                            } else {
+                                ThemedButton::new(cc, kind.label())
+                            };
+                            if button.show(ui).clicked() {
+                                app.state.merge.detected_kind = Some(kind);
+                            }
+                        }
+                    });
+                    ui.add_space(cc.spacing("2"));
                     ui.horizontal(|ui| {
                         ui.label(cc.body(format!(
                             "{} frames ready to merge",
@@ -53,8 +73,15 @@ pub fn render(app: &mut MobileApp, ctx: &egui::Context) {
                                 let kind = app.state.merge.detected_kind.unwrap_or(StackKind::Hdr);
                                 let frame_ids = app.state.merge.pending_frames.clone();
 
-                                // Load frame data from library photos
-                                let frames_data = load_stack_frames(&app.state, &frame_ids, kind);
+                                app.state.merge.last_error = None;
+                                let frames_data =
+                                    match load_stack_frames(&app.state, &frame_ids, kind) {
+                                        Ok(frames) => frames,
+                                        Err(error) => {
+                                            app.state.merge.last_error = Some(error);
+                                            return;
+                                        }
+                                    };
 
                                 app.state.merge.add_job(MergeJob {
                                     id: job_id.clone(),
@@ -190,150 +217,69 @@ fn render_job_card(app: &mut MobileApp, ui: &mut egui::Ui, cc: &ComponentContext
     ui.add_space(cc.spacing("2"));
 }
 
-/// Load StackFrame data from library photos.
-///
-/// Attempts to decode the actual image file from the photo's path.
-/// Falls back to synthetic gradient data if the file cannot be loaded.
 fn load_stack_frames(
     state: &mobile_app::state::AppState,
     frame_ids: &[String],
     kind: StackKind,
-) -> Vec<mobile_core::pipeline::stack::StackFrame> {
-    use mobile_core::pipeline::stack::{FrameExposure, StackFrame};
-
-    frame_ids
-        .iter()
-        .enumerate()
-        .filter_map(|(i, id)| {
-            let photo = state.library.get_photo(id)?;
-
-            let ev_offset = match kind {
-                StackKind::Hdr => (i as f32 - frame_ids.len() as f32 / 2.0) * 2.0,
-                _ => 0.0,
-            };
-            let focus_dist = match kind {
-                StackKind::Focus => Some(0.5 + i as f32 * 0.5),
-                _ => None,
-            };
-
-            let exposure = match kind {
-                StackKind::Hdr | StackKind::Night => Some(FrameExposure {
-                    shutter_seconds: 1.0 / 125.0,
-                    iso: 100.0 + i as f32 * 50.0,
-                    aperture: 1.8,
-                    ev_compensation: ev_offset,
-                }),
-                _ => None,
-            };
-
-            // Try to load the actual image file
-            if let Some(frame) =
-                try_load_image_file(&photo.path, id, exposure, focus_dist, photo.timestamp_ms)
-            {
-                return Some(frame);
-            }
-
-            // Fall back to synthetic gradient data
-            let width = if photo.width > 0 { photo.width } else { 64 };
-            let height = if photo.height > 0 { photo.height } else { 64 };
-            let pixel_count = (width * height * 3) as usize;
-
-            let mut data = Vec::with_capacity(pixel_count);
-            for y in 0..height {
-                for x in 0..width {
-                    let r = (x as f32 / width as f32) * (1.0 + ev_offset * 0.1);
-                    let g = (y as f32 / height as f32) * (1.0 + ev_offset * 0.1);
-                    let b = 0.5 + (i as f32 * 0.1);
-                    data.push(r.clamp(0.0, 1.0));
-                    data.push(g.clamp(0.0, 1.0));
-                    data.push(b.clamp(0.0, 1.0));
-                }
-            }
-
-            Some(StackFrame {
-                id: id.clone(),
-                data,
-                width,
-                height,
-                exposure,
-                focus_distance: focus_dist,
-                timestamp_ms: photo.timestamp_ms,
-            })
-        })
-        .collect()
-}
-
-/// Attempt to load and decode an image file into a StackFrame.
-///
-/// Returns None if the file doesn't exist or can't be decoded.
-/// Images are downscaled to max 512px wide for processing speed.
-fn try_load_image_file(
-    path: &str,
-    id: &str,
-    exposure: Option<mobile_core::pipeline::stack::FrameExposure>,
-    focus_distance: Option<f32>,
-    timestamp_ms: u64,
-) -> Option<mobile_core::pipeline::stack::StackFrame> {
-    use image::GenericImageView;
+) -> Result<Vec<mobile_core::pipeline::stack::StackFrame>, String> {
     use mobile_core::pipeline::stack::StackFrame;
+    use mobile_core::raster::RasterImage;
     use std::path::Path;
 
-    let path = Path::new(path);
-    if !path.exists() {
-        return None;
+    let mut frames = Vec::with_capacity(frame_ids.len());
+    for id in frame_ids {
+        let photo = state
+            .library
+            .get_photo(id)
+            .ok_or_else(|| format!("Photo {id} is no longer in the library"))?;
+        let image = RasterImage::from_path(Path::new(&photo.path), 512)
+            .map_err(|error| format!("Could not decode {}: {error}", photo.name))?;
+        let metadata = photo.capture_metadata.as_ref();
+        let exposure = match kind {
+            StackKind::Hdr => Some(
+                exposure_from_metadata(metadata)
+                    .ok_or_else(|| format!("{} is missing valid exposure metadata", photo.name))?,
+            ),
+            StackKind::Night => exposure_from_metadata(metadata),
+            _ => None,
+        };
+        let focus_distance = match kind {
+            StackKind::Focus => metadata.and_then(|metadata| {
+                (metadata.focus_distance_m.is_finite() && metadata.focus_distance_m > 0.0)
+                    .then_some(metadata.focus_distance_m)
+            }),
+            _ => None,
+        };
+        frames.push(StackFrame {
+            id: id.clone(),
+            data: image.data,
+            width: image.width,
+            height: image.height,
+            exposure,
+            focus_distance,
+            timestamp_ms: photo.timestamp_ms,
+        });
     }
-
-    let img = image::open(path).ok()?;
-    let (orig_width, orig_height) = img.dimensions();
-
-    // Downscale to max 512px wide for processing speed
-    const MAX_WIDTH: u32 = 512;
-    let (width, height) = if orig_width > MAX_WIDTH {
-        let scale = MAX_WIDTH as f32 / orig_width as f32;
-        (MAX_WIDTH, (orig_height as f32 * scale) as u32)
-    } else {
-        (orig_width, orig_height)
-    };
-
-    let rgb = img.to_rgb8();
-    let mut data = Vec::with_capacity((width * height * 3) as usize);
-
-    for y in 0..height {
-        for x in 0..width {
-            let src_x = if width == orig_width {
-                x
-            } else {
-                (x as f32 * orig_width as f32 / width as f32) as u32
-            };
-            let src_y = if height == orig_height {
-                y
-            } else {
-                (y as f32 * orig_height as f32 / height as f32) as u32
-            };
-            let pixel = rgb.get_pixel(src_x.min(orig_width - 1), src_y.min(orig_height - 1));
-            data.push(srgb_to_linear(pixel[0]));
-            data.push(srgb_to_linear(pixel[1]));
-            data.push(srgb_to_linear(pixel[2]));
-        }
-    }
-
-    Some(StackFrame {
-        id: id.to_string(),
-        data,
-        width,
-        height,
-        exposure,
-        focus_distance,
-        timestamp_ms,
-    })
+    Ok(frames)
 }
 
-/// Convert an sRGB u8 value to linear f32 (0.0-1.0).
-fn srgb_to_linear(value: u8) -> f32 {
-    let srgb = value as f32 / 255.0;
-    if srgb <= 0.04045 {
-        srgb / 12.92
-    } else {
-        ((srgb + 0.055) / 1.055).powf(2.4)
+fn exposure_from_metadata(
+    metadata: Option<&mobile_app::platform::FrameMetadata>,
+) -> Option<mobile_core::pipeline::stack::FrameExposure> {
+    let metadata = metadata?;
+    if !metadata.shutter_seconds.is_finite()
+        || !metadata.iso.is_finite()
+        || !metadata.aperture.is_finite()
+        || metadata.shutter_seconds <= 0.0
+        || metadata.iso <= 0.0
+        || metadata.aperture <= 0.0
+    {
+        return None;
     }
+    Some(mobile_core::pipeline::stack::FrameExposure {
+        shutter_seconds: metadata.shutter_seconds,
+        iso: metadata.iso,
+        aperture: metadata.aperture,
+        ev_compensation: metadata.ev_compensation,
+    })
 }

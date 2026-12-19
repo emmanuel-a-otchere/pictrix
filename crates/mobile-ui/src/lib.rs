@@ -10,6 +10,7 @@
 //! actions back to the app-shell.
 
 pub mod app;
+pub mod preview;
 pub mod screens;
 
 pub use app::MobileApp;

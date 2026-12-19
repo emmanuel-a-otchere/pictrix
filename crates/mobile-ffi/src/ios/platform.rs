@@ -39,6 +39,19 @@ impl Platform for IosPlatform {
         ))
     }
 
+    fn save_library_document(
+        &self,
+        data: &[u8],
+        name: &str,
+        format: &str,
+    ) -> Result<ImportResult, PlatformError> {
+        log::info!("[iOS] save_library_document: {} ({})", name, format);
+        let _ = data;
+        Err(PlatformError::NotSupported(
+            "ObjC bridge not initialized".to_string(),
+        ))
+    }
+
     fn export_document(
         &self,
         data: &[u8],

@@ -3,7 +3,7 @@
 use app_shell::{NavAction, NavStack, Route};
 use design_tokens::TokenProvider;
 use mobile_app::services::MergeService;
-use mobile_app::state::{AppState, MergeJobStatus};
+use mobile_app::state::{AppState, LibraryPhoto, MergeJobStatus};
 use mobile_app::Platform;
 use mobile_core::pipeline::stack::{StackFrame, StackOptions};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -20,7 +20,7 @@ pub enum UiJobMessage {
     Complete {
         job_id: String,
         success: bool,
-        result_photo_id: Option<String>,
+        result_photo: Option<LibraryPhoto>,
         error: Option<String>,
     },
 }
@@ -49,6 +49,7 @@ pub struct MobileApp {
     job_tx: Sender<UiJobMessage>,
     /// Cancellation flags for running jobs.
     cancel_flags: std::collections::HashMap<String, Arc<AtomicBool>>,
+    preview_cache: crate::preview::PreviewCache,
 }
 
 impl MobileApp {
@@ -64,12 +65,28 @@ impl MobileApp {
             job_rx,
             job_tx,
             cancel_flags: std::collections::HashMap::new(),
+            preview_cache: crate::preview::PreviewCache::default(),
         }
     }
 
     /// Dispatch a navigation action.
     pub fn navigate(&mut self, action: NavAction) {
         self.nav.dispatch(action);
+    }
+
+    pub fn develop_preview(
+        &mut self,
+        ctx: &egui::Context,
+    ) -> Option<Result<crate::preview::RenderedPreview, String>> {
+        let photo_id = self.state.develop.photo_id.clone()?;
+        let photo = self.state.library.get_photo(&photo_id)?.clone();
+        let revision = self.state.develop.revision;
+        let exposure = self.state.develop.exposure;
+        let geometry = self.state.develop.geometry;
+        Some(
+            self.preview_cache
+                .get(ctx, &photo, revision, exposure, geometry),
+        )
     }
 
     /// Start executing a merge job in the background.
@@ -80,6 +97,17 @@ impl MobileApp {
         let kind = match self.state.merge.jobs.iter().find(|j| j.id == job_id) {
             Some(j) => j.kind,
             None => return,
+        };
+
+        let options = match self.merge_service.default_options(kind) {
+            Ok(options) => options,
+            Err(error) => {
+                self.state.merge.last_error = Some(error.to_string());
+                self.state
+                    .merge
+                    .update_job(job_id, MergeJobStatus::Failed, 0.0, "Failed");
+                return;
+            }
         };
 
         let cancel_flag = Arc::new(AtomicBool::new(false));
@@ -102,7 +130,15 @@ impl MobileApp {
         };
 
         std::thread::spawn(move || {
-            run_merge_background(merge_service, job_snapshot.0, kind, frames, tx, cancel_flag);
+            run_merge_background(
+                merge_service,
+                job_snapshot.0,
+                kind,
+                frames,
+                options,
+                tx,
+                cancel_flag,
+            );
         });
 
         // Update job status to Running
@@ -138,20 +174,34 @@ impl MobileApp {
                 UiJobMessage::Complete {
                     job_id,
                     success,
-                    result_photo_id,
+                    result_photo,
                     error,
                 } => {
                     self.cancel_flags.remove(&job_id);
                     if success {
-                        self.state.merge.update_job(
-                            &job_id,
-                            MergeJobStatus::Complete,
-                            1.0,
-                            "Complete",
-                        );
-                        if let Some(job) = self.state.merge.jobs.iter_mut().find(|j| j.id == job_id)
-                        {
-                            job.result_photo_id = result_photo_id;
+                        if let Some(photo) = result_photo {
+                            let photo_id = photo.id.clone();
+                            if self.state.library.get_photo(&photo_id).is_none() {
+                                self.state.library.add_photo(photo);
+                            }
+                            self.state.merge.update_job(
+                                &job_id,
+                                MergeJobStatus::Complete,
+                                1.0,
+                                "Complete",
+                            );
+                            if let Some(job) =
+                                self.state.merge.jobs.iter_mut().find(|j| j.id == job_id)
+                            {
+                                job.result_photo_id = Some(photo_id);
+                            }
+                        } else {
+                            self.state.merge.update_job(
+                                &job_id,
+                                MergeJobStatus::Failed,
+                                0.0,
+                                "Failed",
+                            );
                         }
                     } else {
                         self.state
@@ -245,6 +295,7 @@ fn run_merge_background(
     job_id: String,
     kind: mobile_core::pipeline::stack::StackKind,
     frames: Vec<StackFrame>,
+    options: StackOptions,
     tx: Sender<UiJobMessage>,
     cancel: Arc<AtomicBool>,
 ) {
@@ -258,7 +309,7 @@ fn run_merge_background(
         let _ = tx.send(UiJobMessage::Complete {
             job_id: job_id.clone(),
             success: false,
-            result_photo_id: None,
+            result_photo: None,
             error: Some("Cancelled".to_string()),
         });
         return;
@@ -280,7 +331,6 @@ fn run_merge_background(
 
     let tx_clone = tx.clone();
     let job_id_clone = job_id.clone();
-    let options = StackOptions::default();
 
     let result = merge_service.execute_merge(
         &mut temp_state,
@@ -297,21 +347,29 @@ fn run_merge_background(
     );
 
     match result {
-        Ok(output) => {
-            let result_id = format!("result-{}", job_id);
-            let _ = tx.send(UiJobMessage::Complete {
-                job_id: job_id.clone(),
-                success: true,
-                result_photo_id: Some(result_id),
-                error: None,
-            });
-            let _ = output;
-        }
+        Ok(output) => match merge_service.save_output(&output, &job_id) {
+            Ok(photo) => {
+                let _ = tx.send(UiJobMessage::Complete {
+                    job_id: job_id.clone(),
+                    success: true,
+                    result_photo: Some(photo),
+                    error: None,
+                });
+            }
+            Err(error) => {
+                let _ = tx.send(UiJobMessage::Complete {
+                    job_id: job_id.clone(),
+                    success: false,
+                    result_photo: None,
+                    error: Some(error.to_string()),
+                });
+            }
+        },
         Err(e) => {
             let _ = tx.send(UiJobMessage::Complete {
                 job_id: job_id.clone(),
                 success: false,
-                result_photo_id: None,
+                result_photo: None,
                 error: Some(e.to_string()),
             });
         }
