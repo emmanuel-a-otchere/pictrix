@@ -9,6 +9,7 @@
 
 use design_tokens::{themes, SharedTokenProvider};
 use eframe::egui;
+use mobile_app::platform::FrameMetadata;
 use mobile_app::state::LibraryPhoto;
 use mobile_ffi::ActivePlatform;
 use mobile_ui::MobileApp;
@@ -124,6 +125,14 @@ fn seed_hdr_images(app: &mut MobileApp) {
             rating: 0,
             favorite: false,
             color_label: None,
+            capture_metadata: Some(FrameMetadata {
+                shutter_seconds: 1.0 / 125.0 * 2f32.powf(ev),
+                iso: 100.0,
+                aperture: 1.8,
+                ev_compensation: ev,
+                timestamp_ms: 1797059137611 + (i as u64) * 1000,
+                ..FrameMetadata::default()
+            }),
         };
 
         app.state.library.add_photo(photo);

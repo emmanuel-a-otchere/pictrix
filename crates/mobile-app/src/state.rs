@@ -3,6 +3,7 @@
 //! All application state is owned here and mutated through explicit actions.
 //! The UI layer reads state but never mutates it directly.
 
+use crate::platform::FrameMetadata;
 use mobile_core::pipeline::basicadj::ExposureParams;
 use mobile_core::pipeline::geometry::GeometryTransform;
 use mobile_core::pipeline::stack::StackKind;
@@ -61,6 +62,8 @@ pub struct LibraryPhoto {
     pub rating: u8,
     pub favorite: bool,
     pub color_label: Option<String>,
+    #[serde(default)]
+    pub capture_metadata: Option<FrameMetadata>,
 }
 
 /// Library browsing state.
@@ -435,6 +438,8 @@ pub struct MergeState {
     pub pending_frames: Vec<PhotoId>,
     /// Detected stack kind for pending frames.
     pub detected_kind: Option<StackKind>,
+    #[serde(default)]
+    pub last_error: Option<String>,
 }
 
 impl MergeState {
@@ -750,6 +755,7 @@ mod tests {
             rating: 0,
             favorite: false,
             color_label: None,
+            capture_metadata: None,
         }
     }
 

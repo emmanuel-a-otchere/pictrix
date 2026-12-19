@@ -99,6 +99,17 @@ impl MobileApp {
             None => return,
         };
 
+        let options = match self.merge_service.default_options(kind) {
+            Ok(options) => options,
+            Err(error) => {
+                self.state.merge.last_error = Some(error.to_string());
+                self.state
+                    .merge
+                    .update_job(job_id, MergeJobStatus::Failed, 0.0, "Failed");
+                return;
+            }
+        };
+
         let cancel_flag = Arc::new(AtomicBool::new(false));
         self.cancel_flags
             .insert(job_id.to_string(), cancel_flag.clone());
@@ -119,7 +130,15 @@ impl MobileApp {
         };
 
         std::thread::spawn(move || {
-            run_merge_background(merge_service, job_snapshot.0, kind, frames, tx, cancel_flag);
+            run_merge_background(
+                merge_service,
+                job_snapshot.0,
+                kind,
+                frames,
+                options,
+                tx,
+                cancel_flag,
+            );
         });
 
         // Update job status to Running
@@ -276,6 +295,7 @@ fn run_merge_background(
     job_id: String,
     kind: mobile_core::pipeline::stack::StackKind,
     frames: Vec<StackFrame>,
+    options: StackOptions,
     tx: Sender<UiJobMessage>,
     cancel: Arc<AtomicBool>,
 ) {
@@ -311,7 +331,6 @@ fn run_merge_background(
 
     let tx_clone = tx.clone();
     let job_id_clone = job_id.clone();
-    let options = StackOptions::default();
 
     let result = merge_service.execute_merge(
         &mut temp_state,

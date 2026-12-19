@@ -218,6 +218,14 @@ pub struct StackOutput {
     pub metadata: StackMetadata,
 }
 
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct FocusDepthMap {
+    pub width: u32,
+    pub height: u32,
+    pub values: Vec<f32>,
+    pub confidence: Vec<f32>,
+}
+
 /// Operation-specific metadata from a stacking result.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct StackMetadata {
@@ -225,6 +233,8 @@ pub struct StackMetadata {
     pub hdr_ev_range: Option<f32>,
     /// Focus: number of focus zones detected.
     pub focus_zones: Option<u32>,
+    #[serde(default)]
+    pub focus_depth: Option<FocusDepthMap>,
     /// Panorama: seam quality score (0.0 - 1.0).
     pub pano_seam_quality: Option<f32>,
     /// Burst: effective resolution multiplier.

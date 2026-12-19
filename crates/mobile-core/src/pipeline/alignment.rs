@@ -229,57 +229,189 @@ pub fn register(
         width >= 16 && height >= 16,
         "Images too small for registration"
     );
-
-    // Simplified: estimate translation via center-of-mass difference
-    // In the full port, this would be coarse-to-fine Lucas-Kanade
-    let (ref_cx, ref_cy) = center_of_mass(reference, width, height);
-    let (src_cx, src_cy) = center_of_mass(source, width, height);
-
-    let dx = (ref_cx - src_cx) as f64;
-    let dy = (ref_cy - src_cy) as f64;
-
-    // Validate translation is within bounds
-    if dx.abs() > config.max_translation as f64 || dy.abs() > config.max_translation as f64 {
-        return Ok(Registration::rejected("Translation exceeds maximum"));
-    }
-
-    let alignment = Alignment::translation(dx, dy);
-
-    // Compute confidence based on correlation
-    let confidence = normalized_cross_correlation(reference, source, width, height, dx, dy);
-
-    let accepted = confidence >= config.min_confidence;
-
-    Ok(Registration {
-        alignment,
-        brightness_offset: estimate_brightness_offset(reference, source, width, height),
-        confidence,
-        accepted,
-    })
-}
-
-/// Compute the center of mass of an image (for translation estimation).
-fn center_of_mass(image: &[f32], width: usize, height: usize) -> (f32, f32) {
-    let mut sum = 0.0f64;
-    let mut sum_x = 0.0f64;
-    let mut sum_y = 0.0f64;
-
-    for y in 0..height {
-        for x in 0..width {
-            let v = image[y * width + x] as f64;
-            if v.is_finite() && v > 0.0 {
-                sum += v;
-                sum_x += v * x as f64;
-                sum_y += v * y as f64;
+    ensure!(
+        reference.iter().all(|value| value.is_finite())
+            && source.iter().all(|value| value.is_finite()),
+        "Registration images contain NaN or infinity"
+    );
+    let max_x = (config.max_translation.max(0.0) as i32).min((width / 2) as i32);
+    let max_y = (config.max_translation.max(0.0) as i32).min((height / 2) as i32);
+    let step = (width.max(height) / 128).max(1);
+    let (sampled_reference, sampled_width, sampled_height) =
+        downsample_luminance(reference, width, height, step);
+    let (sampled_source, _, _) = downsample_luminance(source, width, height, step);
+    let radius_x = (max_x + step as i32 - 1) / step as i32;
+    let radius_y = (max_y + step as i32 - 1) / step as i32;
+    let minimum_overlap = (sampled_width * sampled_height / 4).max(16);
+    let mut best = (0i32, 0i32);
+    let mut best_score = f32::NEG_INFINITY;
+    for dy in -radius_y..=radius_y {
+        for dx in -radius_x..=radius_x {
+            if overlap_count(sampled_width, sampled_height, dx, dy) < minimum_overlap {
+                continue;
+            }
+            let score = normalized_cross_correlation(
+                &sampled_reference,
+                &sampled_source,
+                sampled_width,
+                sampled_height,
+                dx as f64,
+                dy as f64,
+            );
+            if score > best_score {
+                best_score = score;
+                best = (dx, dy);
             }
         }
     }
-
-    if sum < 1e-10 {
-        return (width as f32 / 2.0, height as f32 / 2.0);
+    if !best_score.is_finite() {
+        return Ok(Registration::rejected(
+            "No overlapping registration samples",
+        ));
     }
+    let coarse_x = best.0 * step as i32;
+    let coarse_y = best.1 * step as i32;
+    let refinement = step as i32;
+    let mut refined = (coarse_x, coarse_y);
+    let mut refined_score = f32::NEG_INFINITY;
+    let full_minimum_overlap = (width * height / 4).max(16);
+    for dy in (coarse_y - refinement).max(-max_y)..=(coarse_y + refinement).min(max_y) {
+        for dx in (coarse_x - refinement).max(-max_x)..=(coarse_x + refinement).min(max_x) {
+            if overlap_count(width, height, dx, dy) < full_minimum_overlap {
+                continue;
+            }
+            let score = normalized_cross_correlation(
+                reference, source, width, height, dx as f64, dy as f64,
+            );
+            if score > refined_score {
+                refined_score = score;
+                refined = (dx, dy);
+            }
+        }
+    }
+    if !refined_score.is_finite() {
+        return Ok(Registration::rejected(
+            "No full-resolution registration overlap",
+        ));
+    }
+    let center = refined_score;
+    let left = correlation_or_neg_infinity(
+        reference,
+        source,
+        width,
+        height,
+        refined.0 - 1,
+        refined.1,
+        full_minimum_overlap,
+    );
+    let right = correlation_or_neg_infinity(
+        reference,
+        source,
+        width,
+        height,
+        refined.0 + 1,
+        refined.1,
+        full_minimum_overlap,
+    );
+    let up = correlation_or_neg_infinity(
+        reference,
+        source,
+        width,
+        height,
+        refined.0,
+        refined.1 - 1,
+        full_minimum_overlap,
+    );
+    let down = correlation_or_neg_infinity(
+        reference,
+        source,
+        width,
+        height,
+        refined.0,
+        refined.1 + 1,
+        full_minimum_overlap,
+    );
+    let sub_x = parabolic_offset(left, center, right);
+    let sub_y = parabolic_offset(up, center, down);
+    let dx = refined.0 as f64 + sub_x as f64;
+    let dy = refined.1 as f64 + sub_y as f64;
+    let confidence = refined_score.clamp(0.0, 1.0);
+    Ok(Registration {
+        alignment: Alignment::translation(dx, dy),
+        brightness_offset: estimate_brightness_offset(
+            reference, source, width, height, refined.0, refined.1,
+        ),
+        confidence,
+        accepted: confidence >= config.min_confidence,
+    })
+}
 
-    ((sum_x / sum) as f32, (sum_y / sum) as f32)
+fn downsample_luminance(
+    image: &[f32],
+    width: usize,
+    height: usize,
+    step: usize,
+) -> (Vec<f32>, usize, usize) {
+    if step == 1 {
+        return (image.to_vec(), width, height);
+    }
+    let sampled_width = width.div_ceil(step);
+    let sampled_height = height.div_ceil(step);
+    let mut sampled = vec![0.0; sampled_width * sampled_height];
+    for y in 0..sampled_height {
+        for x in 0..sampled_width {
+            let mut sum = 0.0;
+            let mut count = 0;
+            for sy in y * step..(y * step + step).min(height) {
+                for sx in x * step..(x * step + step).min(width) {
+                    sum += image[sy * width + sx];
+                    count += 1;
+                }
+            }
+            sampled[y * sampled_width + x] = sum / count.max(1) as f32;
+        }
+    }
+    (sampled, sampled_width, sampled_height)
+}
+
+fn overlap_count(width: usize, height: usize, dx: i32, dy: i32) -> usize {
+    let x_start = 0.max(-dx);
+    let x_end = (width as i32).min(width as i32 - dx);
+    let y_start = 0.max(-dy);
+    let y_end = (height as i32).min(height as i32 - dy);
+    if x_end <= x_start || y_end <= y_start {
+        0
+    } else {
+        (x_end - x_start) as usize * (y_end - y_start) as usize
+    }
+}
+
+fn correlation_or_neg_infinity(
+    reference: &[f32],
+    source: &[f32],
+    width: usize,
+    height: usize,
+    dx: i32,
+    dy: i32,
+    minimum_overlap: usize,
+) -> f32 {
+    if overlap_count(width, height, dx, dy) < minimum_overlap {
+        f32::NEG_INFINITY
+    } else {
+        normalized_cross_correlation(reference, source, width, height, dx as f64, dy as f64)
+    }
+}
+
+fn parabolic_offset(minus: f32, center: f32, plus: f32) -> f32 {
+    if !minus.is_finite() || !plus.is_finite() {
+        return 0.0;
+    }
+    let denominator = minus - 2.0 * center + plus;
+    if denominator.abs() < 1e-12 {
+        0.0
+    } else {
+        (0.5 * (minus - plus) / denominator).clamp(-1.0, 1.0)
+    }
 }
 
 /// Compute normalized cross-correlation at a given offset.
@@ -322,7 +454,7 @@ fn normalized_cross_correlation(
         }
     }
 
-    if count < 100 {
+    if count < 16 {
         return 0.0;
     }
 
@@ -338,25 +470,118 @@ fn normalized_cross_correlation(
     (numerator / (denom_a * denom_b)) as f32
 }
 
-/// Estimate brightness offset between two frames (in log space).
-fn estimate_brightness_offset(a: &[f32], b: &[f32], _width: usize, _height: usize) -> f32 {
+fn estimate_brightness_offset(
+    a: &[f32],
+    b: &[f32],
+    width: usize,
+    height: usize,
+    dx: i32,
+    dy: i32,
+) -> f32 {
     let mut sum_diff = 0.0f64;
     let mut count = 0usize;
-
-    for i in 0..a.len().min(b.len()) {
-        let va = a[i];
-        let vb = b[i];
-        if va > 0.01 && vb > 0.01 && va.is_finite() && vb.is_finite() {
-            sum_diff += (va.ln() - vb.ln()) as f64;
-            count += 1;
+    for y in 0..height {
+        for x in 0..width {
+            let bx = x as i32 + dx;
+            let by = y as i32 + dy;
+            if bx < 0 || by < 0 || bx >= width as i32 || by >= height as i32 {
+                continue;
+            }
+            let va = a[y * width + x];
+            let vb = b[by as usize * width + bx as usize];
+            if va > 0.01 && vb > 0.01 && va.is_finite() && vb.is_finite() {
+                sum_diff += (va.ln() - vb.ln()) as f64;
+                count += 1;
+            }
         }
     }
-
     if count == 0 {
         0.0
     } else {
         (sum_diff / count as f64) as f32
     }
+}
+
+pub(crate) struct WarpedRgb {
+    pub(crate) rgb: Vec<f32>,
+    pub(crate) covered: Vec<bool>,
+}
+
+pub(crate) fn warp_rgb(
+    width: usize,
+    height: usize,
+    rgb: &[f32],
+    alignment: Alignment,
+) -> Result<WarpedRgb> {
+    ensure!(width > 0 && height > 0, "Image dimensions must be non-zero");
+    ensure!(rgb.len() == width * height * 3, "RGB dimensions mismatch");
+    ensure!(alignment.is_finite(), "Alignment contains NaN or infinity");
+    if alignment.is_identity() {
+        return Ok(WarpedRgb {
+            rgb: rgb.to_vec(),
+            covered: vec![true; width * height],
+        });
+    }
+    let mut warped = vec![0.0f32; rgb.len()];
+    let mut covered = vec![false; width * height];
+    for y in 0..height {
+        for x in 0..width {
+            let (sx, sy) = alignment.map_point(x as f64, y as f64);
+            let (sx, sy) = (sx as f32, sy as f32);
+            let index = y * width + x;
+            covered[index] = sx.is_finite()
+                && sy.is_finite()
+                && sx >= 0.0
+                && sy >= 0.0
+                && sx <= (width - 1) as f32
+                && sy <= (height - 1) as f32;
+            let (ix, fx) = split_coordinate(sx, width);
+            let (iy, fy) = split_coordinate(sy, height);
+            let wx = catmull_rom_weights(fx);
+            let wy = catmull_rom_weights(fy);
+            let mut value = [0.0f32; 3];
+            for (j, &wy) in wy.iter().enumerate() {
+                let row = tap_coordinate(iy, j, height) * width;
+                for (k, &wx) in wx.iter().enumerate() {
+                    let source = (row + tap_coordinate(ix, k, width)) * 3;
+                    for c in 0..3 {
+                        value[c] += wy * wx * rgb[source + c];
+                    }
+                }
+            }
+            warped[index * 3..index * 3 + 3].copy_from_slice(&value);
+        }
+    }
+    Ok(WarpedRgb {
+        rgb: warped,
+        covered,
+    })
+}
+
+fn split_coordinate(value: f32, size: usize) -> (isize, f32) {
+    let floor = value.floor();
+    if !floor.is_finite() || floor < 0.0 {
+        (0, 0.0)
+    } else if floor >= (size - 1) as f32 {
+        (size as isize - 1, 0.0)
+    } else {
+        (floor as isize, value - floor)
+    }
+}
+
+fn tap_coordinate(base: isize, tap: usize, size: usize) -> usize {
+    (base + tap as isize - 1).clamp(0, size as isize - 1) as usize
+}
+
+fn catmull_rom_weights(t: f32) -> [f32; 4] {
+    let t2 = t * t;
+    let t3 = t2 * t;
+    [
+        0.5 * (-t3 + 2.0 * t2 - t),
+        0.5 * (3.0 * t3 - 5.0 * t2 + 2.0),
+        0.5 * (-3.0 * t3 + 4.0 * t2 + t),
+        0.5 * (t3 - t2),
+    ]
 }
 
 #[cfg(test)]
@@ -451,8 +676,27 @@ mod tests {
 
         let config = RegistrationConfig::default();
         let result = register(&reference, &source, width, height, &config).unwrap();
-        // The alignment should detect a translation
         assert!(result.alignment.is_finite());
+        let (dx, dy) = result.alignment.translation_components();
+        assert!((dx - 5.0).abs() < 0.01);
+        assert!((dy - 3.0).abs() < 0.01);
+        assert!(result.accepted);
+    }
+
+    #[test]
+    fn test_warp_samples_source_on_reference_grid() {
+        let width = 8;
+        let height = 8;
+        let mut source = vec![0.0f32; width * height * 3];
+        for y in 0..height {
+            for x in 0..width {
+                source[(y * width + x) * 3] = x as f32;
+            }
+        }
+        let warped = warp_rgb(width, height, &source, Alignment::translation(2.0, 0.0)).unwrap();
+        assert!((warped.rgb[(3 * width + 3) * 3] - 5.0).abs() < 1e-5);
+        assert!(!warped.covered[3 * width + 6]);
+        assert!(warped.covered[3 * width + 3]);
     }
 
     #[test]

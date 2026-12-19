@@ -1,5 +1,11 @@
 # Tasks: Initial Project Setup
 
+## Current implementation status
+
+- Focus stacking now has CPU Laplacian-pyramid fusion, cube-root encoding, salience selection, translation registration, ringing suppression, and relative depth/confidence metadata with synthetic tests. Homography focus-breathing correction, automatic bracket grouping, GPU acceleration, focus peaking, and floating-point Rec.2020 TIFF output remain open.
+- Panorama now has a CPU rectilinear/perspective baseline with multiscale Harris features, orientation descriptors, ratio/mutual matching, RANSAC homography verification, match-based exposure gains, multi-band blending, and largest-covered-rectangle cropping. SIFT, KD-tree matching, camera solving, cylindrical/spherical projection, max-flow seams, tiled/GPU compositing, guided capture, live preview, and TIFF output remain open.
+- Merge jobs use operation-specific defaults and real decoded library images. Missing capture metadata and decode failures are reported instead of replaced with synthetic frames. Checkboxes below remain unchecked when any part of a task is outstanding.
+
 ## 1. Repository & Workspace Setup
 
 - [ ] 1.1 Create Pictrix repository structure with Cargo workspace and verify `cargo build` succeeds on the empty workspace
@@ -60,7 +66,7 @@
 ## 8. Stacking Modules — Focus Stack
 
 - [ ] 8.1 Port `focus_stack.rs` (FocusStack) from CalibRaw and verify merge of test focus bracket
-- [ ] 8.2 Port `pyramid.rs` (Laplacian pyramid) and verify decomposition/reconstruction
+- [x] 8.2 Port `pyramid.rs` (Laplacian pyramid) and verify decomposition/reconstruction
 - [ ] 8.3 Port GPU focus stack entry point and verify GPU output matches CPU
 - [ ] 8.4 Implement saliency map module and verify saliency computation on test images
 - [ ] 8.5 Implement depth-from-focus module and verify depth map generation from test stack

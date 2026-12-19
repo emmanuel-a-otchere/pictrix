@@ -61,6 +61,7 @@ impl LibraryService {
             rating: 0,
             favorite: false,
             color_label: None,
+            capture_metadata: None,
         };
 
         state.add_photo(photo);
@@ -88,6 +89,7 @@ impl LibraryService {
                 rating: 0,
                 favorite: false,
                 color_label: None,
+                capture_metadata: None,
             });
         }
         state.loading = false;
@@ -128,6 +130,13 @@ impl MergeService {
             platform,
             registry: StackRegistry::new(),
         }
+    }
+
+    pub fn default_options(&self, kind: StackKind) -> Result<StackOptions, MergeError> {
+        self.registry
+            .get(kind)
+            .map(|operation| operation.default_options())
+            .ok_or(MergeError::UnsupportedKind(kind))
     }
 
     /// Detect the appropriate stack kind from captured frames.
@@ -307,6 +316,7 @@ impl MergeService {
             rating: 0,
             favorite: false,
             color_label: None,
+            capture_metadata: None,
         })
     }
 
@@ -358,6 +368,7 @@ impl CaptureService {
             rating: 0,
             favorite: false,
             color_label: None,
+            capture_metadata: Some(frame.metadata.clone()),
         };
 
         library.add_photo(photo);
@@ -415,6 +426,7 @@ impl CaptureService {
                 rating: 0,
                 favorite: false,
                 color_label: None,
+                capture_metadata: Some(frame.metadata.clone()),
             };
             library.add_photo(photo);
             state.record_frame(photo_id.clone());
@@ -459,6 +471,7 @@ impl CaptureService {
             rating: 0,
             favorite: false,
             color_label: None,
+            capture_metadata: Some(frame.metadata.clone()),
         };
 
         library.add_photo(photo);
