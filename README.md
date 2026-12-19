@@ -63,4 +63,4 @@ See [`openspec/README.md`](openspec/README.md) for details.
 
 ## License
 
-GPL-3.0-or-later. See [COPYING](COPYING).
+GPL-3.0-or-later. See [LICENSE](LICENSE).
