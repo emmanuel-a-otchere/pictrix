@@ -35,13 +35,7 @@ impl RemoveEngine {
     /// 2. Concatenate image and mask as input
     /// 3. Run inpainting inference
     /// 4. Return the filled image
-    pub fn remove(
-        &self,
-        input: &[u8],
-        mask: &[u8],
-        width: u32,
-        height: u32,
-    ) -> RemoveResult {
+    pub fn remove(&self, input: &[u8], mask: &[u8], width: u32, height: u32) -> RemoveResult {
         log::info!(
             "[AI] Object removal: {}x{} model={}",
             width,

@@ -114,10 +114,7 @@ impl ShaderRegistry {
         // Cache the compiled module
         {
             let mut cache = self.compiled_cache.write().unwrap();
-            cache.insert(
-                self.shaders.get_key_value(name).unwrap().0,
-                module.clone(),
-            );
+            cache.insert(self.shaders.get_key_value(name).unwrap().0, module.clone());
         }
 
         Ok(module)

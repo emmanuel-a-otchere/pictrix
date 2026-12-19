@@ -71,8 +71,8 @@ impl Sidecar {
     /// Parse from JSON string, applying migrations if needed.
     pub fn from_json(json: &str) -> Result<LoadedSidecar, SidecarError> {
         // First parse just the version
-        let version_probe: VersionProbe = serde_json::from_str(json)
-            .map_err(SidecarError::Serialize)?;
+        let version_probe: VersionProbe =
+            serde_json::from_str(json).map_err(SidecarError::Serialize)?;
 
         let version = version_probe.schema_version;
 
@@ -227,10 +227,7 @@ fn migrate(mut sidecar: Sidecar) -> Result<Sidecar, SidecarError> {
             sidecar.schema_version = 1;
         }
         _ => {
-            return Err(SidecarError::MigrationFailed {
-                from,
-                to: from + 1,
-            });
+            return Err(SidecarError::MigrationFailed { from, to: from + 1 });
         }
     }
     Ok(sidecar)

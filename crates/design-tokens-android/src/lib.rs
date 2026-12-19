@@ -14,17 +14,17 @@ use design_tokens::{
 
 /// Android-specific platform metrics following Material Design 3 guidelines.
 pub const ANDROID_METRICS: PlatformMetrics = PlatformMetrics {
-    control_height: 40.0,       // Material: 40dp standard control
-    touch_target: 48.0,         // Material: 48dp minimum touch target
-    toolbar_height: 56.0,       // Material: 56dp app bar
-    card_radius: 12.0,          // Material 3: 12dp card radius
-    bottom_sheet_radius: 16.0,  // Material 3: 16dp bottom sheet
-    fab_margin: 16.0,           // Material: 16dp FAB margin
-    tab_bar_height: 56.0,       // Material: 56dp bottom nav
-    ripple_enabled: true,       // Android has ripple effect
-    haptic_enabled: true,       // Android haptic feedback
-    content_margin: 16.0,       // Material: 16dp content margin
-    card_gap: 0.0,              // Material 3: edge-to-edge cards on mobile
+    control_height: 40.0,      // Material: 40dp standard control
+    touch_target: 48.0,        // Material: 48dp minimum touch target
+    toolbar_height: 56.0,      // Material: 56dp app bar
+    card_radius: 12.0,         // Material 3: 12dp card radius
+    bottom_sheet_radius: 16.0, // Material 3: 16dp bottom sheet
+    fab_margin: 16.0,          // Material: 16dp FAB margin
+    tab_bar_height: 56.0,      // Material: 56dp bottom nav
+    ripple_enabled: true,      // Android has ripple effect
+    haptic_enabled: true,      // Android haptic feedback
+    content_margin: 16.0,      // Material: 16dp content margin
+    card_gap: 0.0,             // Material 3: edge-to-edge cards on mobile
 };
 
 /// Android token provider that wraps the shared provider with Android-specific overrides.
@@ -67,6 +67,7 @@ impl TokenProvider for AndroidTokenProvider {
 }
 
 #[cfg(test)]
+#[allow(clippy::assertions_on_constants)]
 mod tests {
     use super::*;
 

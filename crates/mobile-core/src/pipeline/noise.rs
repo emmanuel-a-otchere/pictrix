@@ -146,9 +146,8 @@ pub fn apply_noise_reduction(
                     let ny = (y as i32 + dy) as usize;
                     let nidx = (ny * width + nx) * 3;
 
-                    let neighbor_lum = data[nidx] * 0.299
-                        + data[nidx + 1] * 0.587
-                        + data[nidx + 2] * 0.114;
+                    let neighbor_lum =
+                        data[nidx] * 0.299 + data[nidx + 1] * 0.587 + data[nidx + 2] * 0.114;
 
                     let spatial_dist = ((dx * dx + dy * dy) as f32).sqrt();
                     let range_dist = (center_lum - neighbor_lum).abs();
@@ -245,8 +244,8 @@ mod tests {
     fn test_apply_noise_reduction_smooths() {
         // Create a noisy image
         let mut data = vec![0.5f32; 16 * 16 * 3];
-        for i in 0..data.len() {
-            data[i] += if i % 2 == 0 { 0.2 } else { -0.2 };
+        for (i, val) in data.iter_mut().enumerate() {
+            *val += if i % 2 == 0 { 0.2 } else { -0.2 };
         }
 
         let params = NoiseReductionParams {

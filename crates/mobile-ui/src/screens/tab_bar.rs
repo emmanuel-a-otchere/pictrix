@@ -4,7 +4,8 @@ use crate::app::MobileApp;
 use app_shell::{NavAction, Tab};
 use design_tokens::semantic;
 
-pub fn render(app: &mut MobileApp, ctx: &egui::Context) {    let tokens = app.tokens.clone();
+pub fn render(app: &mut MobileApp, ctx: &egui::Context) {
+    let tokens = app.tokens.clone();
     let cc = design_components::ComponentContext::new(tokens.as_ref());
     egui::TopBottomPanel::bottom("tab_bar")
         .frame(

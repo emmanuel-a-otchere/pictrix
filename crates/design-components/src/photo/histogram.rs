@@ -99,38 +99,90 @@ impl<'a> HistogramView<'a> {
 
         match self.channel {
             HistogramChannel::Luminance => {
-                self.draw_channel(&painter, rect, &self.data.luminance, max_val, bin_width,
-                    self.ctx.color(&semantic::photo::HISTOGRAM_LUM));
+                self.draw_channel(
+                    &painter,
+                    rect,
+                    &self.data.luminance,
+                    max_val,
+                    bin_width,
+                    self.ctx.color(&semantic::photo::HISTOGRAM_LUM),
+                );
             }
             HistogramChannel::Red => {
-                self.draw_channel(&painter, rect, &self.data.red, max_val, bin_width,
-                    self.ctx.color(&semantic::photo::HISTOGRAM_R));
+                self.draw_channel(
+                    &painter,
+                    rect,
+                    &self.data.red,
+                    max_val,
+                    bin_width,
+                    self.ctx.color(&semantic::photo::HISTOGRAM_R),
+                );
             }
             HistogramChannel::Green => {
-                self.draw_channel(&painter, rect, &self.data.green, max_val, bin_width,
-                    self.ctx.color(&semantic::photo::HISTOGRAM_G));
+                self.draw_channel(
+                    &painter,
+                    rect,
+                    &self.data.green,
+                    max_val,
+                    bin_width,
+                    self.ctx.color(&semantic::photo::HISTOGRAM_G),
+                );
             }
             HistogramChannel::Blue => {
-                self.draw_channel(&painter, rect, &self.data.blue, max_val, bin_width,
-                    self.ctx.color(&semantic::photo::HISTOGRAM_B));
+                self.draw_channel(
+                    &painter,
+                    rect,
+                    &self.data.blue,
+                    max_val,
+                    bin_width,
+                    self.ctx.color(&semantic::photo::HISTOGRAM_B),
+                );
             }
             HistogramChannel::Rgb => {
-                self.draw_channel(&painter, rect, &self.data.red, max_val, bin_width,
-                    self.ctx.color(&semantic::photo::HISTOGRAM_R).linear_multiply(0.7));
-                self.draw_channel(&painter, rect, &self.data.green, max_val, bin_width,
-                    self.ctx.color(&semantic::photo::HISTOGRAM_G).linear_multiply(0.7));
-                self.draw_channel(&painter, rect, &self.data.blue, max_val, bin_width,
-                    self.ctx.color(&semantic::photo::HISTOGRAM_B).linear_multiply(0.7));
+                self.draw_channel(
+                    &painter,
+                    rect,
+                    &self.data.red,
+                    max_val,
+                    bin_width,
+                    self.ctx
+                        .color(&semantic::photo::HISTOGRAM_R)
+                        .linear_multiply(0.7),
+                );
+                self.draw_channel(
+                    &painter,
+                    rect,
+                    &self.data.green,
+                    max_val,
+                    bin_width,
+                    self.ctx
+                        .color(&semantic::photo::HISTOGRAM_G)
+                        .linear_multiply(0.7),
+                );
+                self.draw_channel(
+                    &painter,
+                    rect,
+                    &self.data.blue,
+                    max_val,
+                    bin_width,
+                    self.ctx
+                        .color(&semantic::photo::HISTOGRAM_B)
+                        .linear_multiply(0.7),
+                );
             }
         }
 
         // Clipping indicators
         if self.show_clipping {
             let clip_w = 4.0;
-            let shadow_clip = self.data.luminance[0] > 0 || self.data.red[0] > 0
-                || self.data.green[0] > 0 || self.data.blue[0] > 0;
-            let highlight_clip = self.data.luminance[255] > 0 || self.data.red[255] > 0
-                || self.data.green[255] > 0 || self.data.blue[255] > 0;
+            let shadow_clip = self.data.luminance[0] > 0
+                || self.data.red[0] > 0
+                || self.data.green[0] > 0
+                || self.data.blue[0] > 0;
+            let highlight_clip = self.data.luminance[255] > 0
+                || self.data.red[255] > 0
+                || self.data.green[255] > 0
+                || self.data.blue[255] > 0;
 
             if shadow_clip {
                 let r = Rect::from_min_size(rect.left_top(), Vec2::new(clip_w, rect.height()));

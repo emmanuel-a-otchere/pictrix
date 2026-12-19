@@ -10,12 +10,14 @@ description = "Desktop development shell for Pictrix"
 mobile-ui = { path = "../../crates/mobile-ui" }
 mobile-app = { path = "../../crates/mobile-app" }
 mobile-ffi = { path = "../../crates/mobile-ffi" }
+mobile-core = { path = "../../crates/mobile-core" }
 design-tokens = { path = "../../crates/design-tokens" }
 app-shell = { path = "../../crates/app-shell" }
 egui = "0.31"
 eframe = "0.31"
 log = "0.4"
 env_logger = "0.11"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 
 [[bin]]
 name = "pictrix-desktop"

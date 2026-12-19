@@ -120,10 +120,7 @@ impl<'a> BracketSelector<'a> {
             // Type badge
             ui.horizontal(|ui| {
                 let badge_color = self.ctx.color(self.bracket_type.badge_token());
-                let (badge_rect, _) = ui.allocate_exact_size(
-                    Vec2::new(48.0, 20.0),
-                    Sense::hover(),
-                );
+                let (badge_rect, _) = ui.allocate_exact_size(Vec2::new(48.0, 20.0), Sense::hover());
                 ui.painter().rect_filled(badge_rect, 4.0, badge_color);
                 ui.painter().text(
                     badge_rect.center(),
@@ -200,7 +197,12 @@ impl<'a> BracketSelector<'a> {
         let border_width = if is_selected { 2.0_f32 } else { 1.0_f32 };
 
         painter.rect_filled(rect, 8.0, bg);
-        painter.rect_stroke(rect, 8.0, egui::Stroke::new(border_width, border), egui::StrokeKind::Inside);
+        painter.rect_stroke(
+            rect,
+            8.0,
+            egui::Stroke::new(border_width, border),
+            egui::StrokeKind::Inside,
+        );
 
         // Frame index
         painter.text(
@@ -316,8 +318,7 @@ mod tests {
             BracketFrame::exposure(2, 2.0),
         ];
 
-        let selector = BracketSelector::new(&ctx, BracketType::Exposure, &frames)
-            .selected(1);
+        let selector = BracketSelector::new(&ctx, BracketType::Exposure, &frames).selected(1);
 
         assert_eq!(selector.selected, Some(1));
         assert_eq!(selector.frames.len(), 3);

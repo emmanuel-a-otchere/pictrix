@@ -16,12 +16,12 @@ pub mod platform;
 pub mod services;
 pub mod state;
 
+pub use jobs::{JobHandle, JobProgress, JobScheduler, JobStatus};
 pub use platform::{
-    BracketConfig, CapturedFrame, DeviceOrientation, ImportResult, PickedDocument, Platform,
-    PlatformError, PanoConfig,
+    BracketConfig, CapturedFrame, DeviceOrientation, ImportResult, PanoConfig, PickedDocument,
+    Platform, PlatformError,
 };
+pub use services::{CaptureService, ExportService, LibraryService, MergeService};
 pub use state::{
     AppState, CaptureState, DevelopState, ExportState, LibraryState, MergeState, PhotoId,
 };
-pub use services::{CaptureService, ExportService, LibraryService, MergeService};
-pub use jobs::{JobHandle, JobProgress, JobScheduler, JobStatus};

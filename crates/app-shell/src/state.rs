@@ -102,8 +102,7 @@ impl StateRegistry {
 
     /// Set the preservation policy for a route.
     pub fn set_policy(&mut self, route: &Route, policy: PreservationPolicy) {
-        self.policies
-            .insert(format!("{:?}", route), policy);
+        self.policies.insert(format!("{:?}", route), policy);
     }
 
     /// Get the preservation policy for a route.
@@ -200,10 +199,7 @@ mod tests {
         let mut registry = StateRegistry::new();
         registry.set_policy(&Route::Library, PreservationPolicy::Never);
 
-        assert_eq!(
-            registry.policy(&Route::Library),
-            PreservationPolicy::Never
-        );
+        assert_eq!(registry.policy(&Route::Library), PreservationPolicy::Never);
         // Default policy for unknown routes
         assert_eq!(
             registry.policy(&Route::Capture),
@@ -231,6 +227,9 @@ mod tests {
     fn test_state_keys_for_route() {
         assert_eq!(state_keys::for_route(&Route::Library), "library");
         assert_eq!(state_keys::for_route(&Route::Develop), "develop");
-        assert_eq!(state_keys::for_route(&Route::MergeProgress), "merge_progress");
+        assert_eq!(
+            state_keys::for_route(&Route::MergeProgress),
+            "merge_progress"
+        );
     }
 }

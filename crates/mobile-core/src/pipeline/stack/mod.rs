@@ -14,17 +14,17 @@
 //! - `burst.rs` — super-resolution burst stacking (NEW)
 //! - `night.rs` — night mode temporal stacking (NEW)
 
-mod hdr;
-mod focus;
-mod panorama;
 mod burst;
+mod focus;
+mod hdr;
 mod night;
+mod panorama;
 
-pub use hdr::HdrStack;
-pub use focus::FocusStack;
-pub use panorama::PanoramaStack;
 pub use burst::BurstStack;
+pub use focus::FocusStack;
+pub use hdr::HdrStack;
 pub use night::NightStack;
+pub use panorama::PanoramaStack;
 
 use serde::{Deserialize, Serialize};
 
@@ -190,18 +190,13 @@ pub struct StackOptions {
 }
 
 /// Panorama projection types.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PanoramaProjection {
     Rectilinear,
+    #[default]
     Cylindrical,
     Spherical,
     Perspective,
-}
-
-impl Default for PanoramaProjection {
-    fn default() -> Self {
-        Self::Cylindrical
-    }
 }
 
 /// Output from a stacking operation.

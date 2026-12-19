@@ -83,14 +83,11 @@ impl Platform for StubPlatform {
     fn import_document(&self, path: &Path, name: &str) -> Result<ImportResult, PlatformError> {
         let dest = self.library_dir.join(name);
         if let Some(parent) = dest.parent() {
-            std::fs::create_dir_all(parent)
-                .map_err(|e| PlatformError::Storage(e.to_string()))?;
+            std::fs::create_dir_all(parent).map_err(|e| PlatformError::Storage(e.to_string()))?;
         }
         std::fs::copy(path, &dest).map_err(|e| PlatformError::Storage(e.to_string()))?;
 
-        let size_bytes = std::fs::metadata(&dest)
-            .map(|m| m.len())
-            .unwrap_or(0);
+        let size_bytes = std::fs::metadata(&dest).map(|m| m.len()).unwrap_or(0);
 
         Ok(ImportResult {
             photo_id: format!("stub-{}", name),
@@ -109,8 +106,7 @@ impl Platform for StubPlatform {
     ) -> Result<PathBuf, PlatformError> {
         let dest = self.library_dir.join("exports").join(name);
         if let Some(parent) = dest.parent() {
-            std::fs::create_dir_all(parent)
-                .map_err(|e| PlatformError::Storage(e.to_string()))?;
+            std::fs::create_dir_all(parent).map_err(|e| PlatformError::Storage(e.to_string()))?;
         }
         std::fs::write(&dest, data).map_err(|e| PlatformError::Storage(e.to_string()))?;
         Ok(dest)
@@ -148,10 +144,7 @@ impl Platform for StubPlatform {
         Ok(())
     }
 
-    fn pick_documents(
-        &self,
-        _allow_multiple: bool,
-    ) -> Result<Vec<PickedDocument>, PlatformError> {
+    fn pick_documents(&self, _allow_multiple: bool) -> Result<Vec<PickedDocument>, PlatformError> {
         // Stub: return empty — desktop file picker would be implemented by the
         // desktop shell, not this crate
         Ok(Vec::new())
@@ -233,11 +226,7 @@ impl Platform for StubPlatform {
         false
     }
 
-    fn show_progress_notification(
-        &self,
-        title: &str,
-        progress: f32,
-    ) -> Result<(), PlatformError> {
+    fn show_progress_notification(&self, title: &str, progress: f32) -> Result<(), PlatformError> {
         log::info!("[Stub] Notification: {} ({:.0}%)", title, progress * 100.0);
         Ok(())
     }

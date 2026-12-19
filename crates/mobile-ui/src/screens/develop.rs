@@ -10,7 +10,8 @@ use design_components::ComponentContext;
 use design_tokens::semantic;
 use mobile_app::state::DevelopTool;
 
-pub fn render(app: &mut MobileApp, ctx: &egui::Context) {    let tokens = app.tokens.clone();
+pub fn render(app: &mut MobileApp, ctx: &egui::Context) {
+    let tokens = app.tokens.clone();
     let cc = design_components::ComponentContext::new(tokens.as_ref());
     egui::CentralPanel::default()
         .frame(egui::Frame::NONE.fill(cc.color(&semantic::surface::BACKGROUND)))
@@ -102,7 +103,9 @@ pub fn render(app: &mut MobileApp, ctx: &egui::Context) {    let tokens = app.to
             // Histogram
             if app.state.develop.show_histogram {
                 let hist_data = HistogramData::default();
-                HistogramView::new(cc, &hist_data).show_clipping(true).show(ui);
+                HistogramView::new(cc, &hist_data)
+                    .show_clipping(true)
+                    .show(ui);
                 ui.add_space(cc.spacing("2"));
             }
 
@@ -153,42 +156,61 @@ fn render_adjust_panel(app: &mut MobileApp, ui: &mut egui::Ui, cc: &ComponentCon
     ui.add_space(cc.spacing("1"));
 
     let mut ev = exposure.exposure;
-    if ExposureSlider::new(cc, &mut ev).label("Exposure").show(ui).changed() {
+    if ExposureSlider::new(cc, &mut ev)
+        .label("Exposure")
+        .show(ui)
+        .changed()
+    {
         exposure.exposure = ev;
         changed = true;
         description = "Exposure".to_string();
     }
 
     let mut contrast = exposure.contrast;
-    if BipolarSlider::new(cc, &mut contrast, "Contrast").show(ui).changed() {
+    if BipolarSlider::new(cc, &mut contrast, "Contrast")
+        .show(ui)
+        .changed()
+    {
         exposure.contrast = contrast;
         changed = true;
         description = "Contrast".to_string();
     }
 
     let mut highlights = exposure.highlights;
-    if BipolarSlider::new(cc, &mut highlights, "Highlights").show(ui).changed() {
+    if BipolarSlider::new(cc, &mut highlights, "Highlights")
+        .show(ui)
+        .changed()
+    {
         exposure.highlights = highlights;
         changed = true;
         description = "Highlights".to_string();
     }
 
     let mut shadows = exposure.shadows;
-    if BipolarSlider::new(cc, &mut shadows, "Shadows").show(ui).changed() {
+    if BipolarSlider::new(cc, &mut shadows, "Shadows")
+        .show(ui)
+        .changed()
+    {
         exposure.shadows = shadows;
         changed = true;
         description = "Shadows".to_string();
     }
 
     let mut whites = exposure.whites;
-    if BipolarSlider::new(cc, &mut whites, "Whites").show(ui).changed() {
+    if BipolarSlider::new(cc, &mut whites, "Whites")
+        .show(ui)
+        .changed()
+    {
         exposure.whites = whites;
         changed = true;
         description = "Whites".to_string();
     }
 
     let mut blacks = exposure.blacks;
-    if BipolarSlider::new(cc, &mut blacks, "Blacks").show(ui).changed() {
+    if BipolarSlider::new(cc, &mut blacks, "Blacks")
+        .show(ui)
+        .changed()
+    {
         exposure.blacks = blacks;
         changed = true;
         description = "Blacks".to_string();
@@ -219,14 +241,19 @@ fn render_adjust_panel(app: &mut MobileApp, ui: &mut egui::Ui, cc: &ComponentCon
     }
 
     let mut saturation = exposure.saturation;
-    if BipolarSlider::new(cc, &mut saturation, "Saturation").show(ui).changed() {
+    if BipolarSlider::new(cc, &mut saturation, "Saturation")
+        .show(ui)
+        .changed()
+    {
         exposure.saturation = saturation;
         changed = true;
         description = "Saturation".to_string();
     }
 
     if changed {
-        app.state.develop.apply_exposure_change(exposure, &description);
+        app.state
+            .develop
+            .apply_exposure_change(exposure, &description);
     }
 }
 
@@ -273,12 +300,16 @@ fn render_rotate_panel(app: &mut MobileApp, ui: &mut egui::Ui, cc: &ComponentCon
         if ThemedButton::new(cc, "Flip H").show(ui).clicked() {
             let mut geo = app.state.develop.geometry;
             geo.flip.horizontal = !geo.flip.horizontal;
-            app.state.develop.apply_geometry_change(geo, "Flip Horizontal");
+            app.state
+                .develop
+                .apply_geometry_change(geo, "Flip Horizontal");
         }
         if ThemedButton::new(cc, "Flip V").show(ui).clicked() {
             let mut geo = app.state.develop.geometry;
             geo.flip.vertical = !geo.flip.vertical;
-            app.state.develop.apply_geometry_change(geo, "Flip Vertical");
+            app.state
+                .develop
+                .apply_geometry_change(geo, "Flip Vertical");
         }
     });
     ui.add_space(cc.spacing("2"));
@@ -293,6 +324,8 @@ fn render_rotate_panel(app: &mut MobileApp, ui: &mut egui::Ui, cc: &ComponentCon
     {
         let mut geo = app.state.develop.geometry;
         geo.rotation.degrees = angle;
-        app.state.develop.apply_geometry_change(geo, "Fine Rotation");
+        app.state
+            .develop
+            .apply_geometry_change(geo, "Fine Rotation");
     }
 }

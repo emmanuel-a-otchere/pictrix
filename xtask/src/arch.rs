@@ -134,13 +134,7 @@ const RULES: &[DependencyRule] = &[
     },
     DependencyRule {
         crate_name: "mobile-app",
-        allowed: &[
-            "mobile-core",
-            "anyhow",
-            "thiserror",
-            "serde",
-            "serde_json",
-        ],
+        allowed: &["mobile-core", "anyhow", "thiserror", "serde", "serde_json"],
         forbidden: &[
             "egui",
             "eframe",
@@ -163,6 +157,7 @@ const RULES: &[DependencyRule] = &[
             "design-components",
             "egui",
             "log",
+            "image",
         ],
         forbidden: &[
             "mobile-gpu",
@@ -242,7 +237,10 @@ pub fn check() -> Result<()> {
         for error in &errors {
             println!("  ✗ {}", error);
         }
-        bail!("Architecture check failed with {} violation(s)", errors.len());
+        bail!(
+            "Architecture check failed with {} violation(s)",
+            errors.len()
+        );
     }
 
     println!("\nAll architecture boundaries are valid.");
@@ -252,7 +250,15 @@ pub fn check() -> Result<()> {
 fn check_crate(rule: &DependencyRule) -> Result<()> {
     // Get the dependency tree for this crate
     let output = Command::new("cargo")
-        .args(["tree", "-p", rule.crate_name, "--edges", "normal,build", "--prefix", "none"])
+        .args([
+            "tree",
+            "-p",
+            rule.crate_name,
+            "--edges",
+            "normal,build",
+            "--prefix",
+            "none",
+        ])
         .output()?;
 
     if !output.status.success() {

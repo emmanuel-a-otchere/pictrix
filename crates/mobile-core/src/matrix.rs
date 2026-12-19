@@ -13,7 +13,9 @@ pub fn multiply<const ROWS: usize, const INNER: usize, const COLUMNS: usize>(
 ) -> [[f32; COLUMNS]; ROWS] {
     std::array::from_fn(|row| {
         std::array::from_fn(|column| {
-            (0..INNER).fold(0.0, |sum, index| sum + left[row][index] * right[index][column])
+            (0..INNER).fold(0.0, |sum, index| {
+                sum + left[row][index] * right[index][column]
+            })
         })
     })
 }

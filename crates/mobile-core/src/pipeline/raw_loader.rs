@@ -72,10 +72,7 @@ impl CfaKind {
     /// Number of channels in the CFA pattern period.
     pub fn period(&self) -> usize {
         match self {
-            CfaKind::BayerRggb
-            | CfaKind::BayerBggr
-            | CfaKind::BayerGrbg
-            | CfaKind::BayerGbrg => 2,
+            CfaKind::BayerRggb | CfaKind::BayerBggr | CfaKind::BayerGrbg | CfaKind::BayerGbrg => 2,
             CfaKind::XTrans => 6,
             CfaKind::Foveon | CfaKind::LinearRgb => 1,
         }
@@ -293,10 +290,13 @@ impl LoadedRaw {
         for (dx, dy) in [(0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)] {
             let nx = x as i32 + dx;
             let ny = y as i32 + dy;
-            if nx >= 0 && ny >= 0 && (nx as usize) < w && (ny as usize) < h {
-                if self.cfa_kind.color_at(nx as usize, ny as usize) == color {
-                    count += if dx == 0 && dy == 0 { 2.0 } else { 1.0 };
-                }
+            if nx >= 0
+                && ny >= 0
+                && (nx as usize) < w
+                && (ny as usize) < h
+                && self.cfa_kind.color_at(nx as usize, ny as usize) == color
+            {
+                count += if dx == 0 && dy == 0 { 2.0 } else { 1.0 };
             }
         }
         count
@@ -340,8 +340,8 @@ pub trait RawDecoder: Send + Sync {
 /// Detect if a file is a RAW format by extension.
 pub fn is_raw_extension(path: &Path) -> bool {
     const RAW_EXTENSIONS: &[&str] = &[
-        "raw", "cr2", "cr3", "crw", "nef", "nrw", "arw", "srf", "sr2", "raf", "orf", "rw2",
-        "rwl", "dng", "pef", "ptx", "srw", "x3f", "erf", "kdc", "dcr", "mrw", "mos", "iiq",
+        "raw", "cr2", "cr3", "crw", "nef", "nrw", "arw", "srf", "sr2", "raf", "orf", "rw2", "rwl",
+        "dng", "pef", "ptx", "srw", "x3f", "erf", "kdc", "dcr", "mrw", "mos", "iiq",
     ];
     path.extension()
         .and_then(|e| e.to_str())

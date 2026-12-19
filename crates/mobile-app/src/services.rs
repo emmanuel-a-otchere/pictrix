@@ -3,12 +3,10 @@
 //! Services orchestrate complex workflows using the Platform trait
 //! and mobile-core/mobile-gpu engines. They are presentation-independent.
 
-use crate::platform::{
-    BracketConfig, CapturedFrame, PanoConfig, Platform, PlatformError,
-};
+use crate::platform::{BracketConfig, CapturedFrame, PanoConfig, Platform, PlatformError};
 use crate::state::{
-    CaptureMode, CaptureState, ExportState, LibraryPhoto, LibraryState, MergeJob,
-    MergeJobStatus, MergeState, PhotoId,
+    CaptureMode, CaptureState, ExportState, LibraryPhoto, LibraryState, MergeJob, MergeJobStatus,
+    MergeState, PhotoId,
 };
 use mobile_core::pipeline::stack::{
     StackFrame, StackInput, StackKind, StackOptions, StackOutput, StackRegistry,
@@ -36,7 +34,12 @@ impl LibraryService {
     }
 
     /// Import a document into the library.
-    pub fn import(&self, state: &mut LibraryState, path: &std::path::Path, name: &str) -> Result<PhotoId, PlatformError> {
+    pub fn import(
+        &self,
+        state: &mut LibraryState,
+        path: &std::path::Path,
+        name: &str,
+    ) -> Result<PhotoId, PlatformError> {
         let result = self.platform.import_document(path, name)?;
         let photo_id = result.photo_id.clone();
 
@@ -134,14 +137,11 @@ impl MergeService {
         }
 
         // Check for exposure bracketing (HDR)
-        let ev_values: Vec<f32> = frames
-            .iter()
-            .map(|f| f.metadata.ev_compensation)
-            .collect();
+        let ev_values: Vec<f32> = frames.iter().map(|f| f.metadata.ev_compensation).collect();
         let ev_varies = ev_values.windows(2).any(|w| (w[0] - w[1]).abs() > 0.1);
-        let focus_varies = frames
-            .windows(2)
-            .any(|w| (w[0].metadata.focus_distance_m - w[1].metadata.focus_distance_m).abs() > 0.01);
+        let focus_varies = frames.windows(2).any(|w| {
+            (w[0].metadata.focus_distance_m - w[1].metadata.focus_distance_m).abs() > 0.01
+        });
 
         if ev_varies && !focus_varies {
             return Some(StackKind::Hdr);
@@ -153,7 +153,11 @@ impl MergeService {
         // Check timing for burst (rapid succession)
         let time_diffs: Vec<u64> = frames
             .windows(2)
-            .map(|w| w[1].metadata.timestamp_ms.saturating_sub(w[0].metadata.timestamp_ms))
+            .map(|w| {
+                w[1].metadata
+                    .timestamp_ms
+                    .saturating_sub(w[0].metadata.timestamp_ms)
+            })
             .collect();
         let avg_interval = if time_diffs.is_empty() {
             0
@@ -186,7 +190,7 @@ impl MergeService {
         let operation = self
             .registry
             .get(kind)
-            .ok_or_else(|| MergeError::UnsupportedKind(kind))?;
+            .ok_or(MergeError::UnsupportedKind(kind))?;
 
         let input = StackInput {
             frames: frames_data,
@@ -235,7 +239,7 @@ impl MergeService {
         let operation = self
             .registry
             .get(kind)
-            .ok_or_else(|| MergeError::UnsupportedKind(kind))?;
+            .ok_or(MergeError::UnsupportedKind(kind))?;
 
         state.update_job(job_id, MergeJobStatus::Running, 0.0, "Starting");
 
@@ -296,7 +300,9 @@ impl CaptureService {
         raw: bool,
     ) -> Result<PhotoId, PlatformError> {
         if !self.platform.camera_available() {
-            return Err(PlatformError::CameraUnavailable("Camera not available".to_string()));
+            return Err(PlatformError::CameraUnavailable(
+                "Camera not available".to_string(),
+            ));
         }
 
         let frame = self.platform.capture_frame(raw)?;
@@ -333,7 +339,9 @@ impl CaptureService {
         config: &BracketConfig,
     ) -> Result<(), PlatformError> {
         if !self.platform.camera_available() {
-            return Err(PlatformError::CameraUnavailable("Camera not available".to_string()));
+            return Err(PlatformError::CameraUnavailable(
+                "Camera not available".to_string(),
+            ));
         }
 
         let mode = if config.focus_step_m.is_some() {
@@ -354,9 +362,7 @@ impl CaptureService {
         config: &BracketConfig,
         progress_callback: &mut dyn FnMut(u32, u32),
     ) -> Result<Vec<PhotoId>, PlatformError> {
-        let frames = self
-            .platform
-            .capture_bracket(config, progress_callback)?;
+        let frames = self.platform.capture_bracket(config, progress_callback)?;
 
         let mut photo_ids = Vec::new();
         for frame in &frames {
@@ -533,7 +539,10 @@ mod tests {
             make_captured_frame(0.0, 0.0, 2000, 100.0),
             make_captured_frame(2.0, 0.0, 3000, 100.0),
         ];
-        assert_eq!(MergeService::detect_stack_kind(&frames), Some(StackKind::Hdr));
+        assert_eq!(
+            MergeService::detect_stack_kind(&frames),
+            Some(StackKind::Hdr)
+        );
     }
 
     #[test]
@@ -543,7 +552,10 @@ mod tests {
             make_captured_frame(0.0, 1.0, 2000, 100.0),
             make_captured_frame(0.0, 2.0, 3000, 100.0),
         ];
-        assert_eq!(MergeService::detect_stack_kind(&frames), Some(StackKind::Focus));
+        assert_eq!(
+            MergeService::detect_stack_kind(&frames),
+            Some(StackKind::Focus)
+        );
     }
 
     #[test]
@@ -554,7 +566,10 @@ mod tests {
             make_captured_frame(0.0, 0.0, 1200, 100.0),
             make_captured_frame(0.0, 0.0, 1300, 100.0),
         ];
-        assert_eq!(MergeService::detect_stack_kind(&frames), Some(StackKind::Burst));
+        assert_eq!(
+            MergeService::detect_stack_kind(&frames),
+            Some(StackKind::Burst)
+        );
     }
 
     #[test]
@@ -564,7 +579,10 @@ mod tests {
             make_captured_frame(0.0, 0.0, 1100, 1600.0),
             make_captured_frame(0.0, 0.0, 1200, 1600.0),
         ];
-        assert_eq!(MergeService::detect_stack_kind(&frames), Some(StackKind::Night));
+        assert_eq!(
+            MergeService::detect_stack_kind(&frames),
+            Some(StackKind::Night)
+        );
     }
 
     #[test]
@@ -580,7 +598,11 @@ mod tests {
         let mut state = LibraryState::new();
 
         let id = service
-            .import(&mut state, std::path::Path::new("/tmp/test.jpg"), "test.jpg")
+            .import(
+                &mut state,
+                std::path::Path::new("/tmp/test.jpg"),
+                "test.jpg",
+            )
             .unwrap();
 
         assert!(!id.is_empty());
@@ -594,7 +616,11 @@ mod tests {
         let mut state = LibraryState::new();
 
         let id = service
-            .import(&mut state, std::path::Path::new("/tmp/test.jpg"), "test.jpg")
+            .import(
+                &mut state,
+                std::path::Path::new("/tmp/test.jpg"),
+                "test.jpg",
+            )
             .unwrap();
 
         assert!(!state.get_photo(&id).unwrap().favorite);

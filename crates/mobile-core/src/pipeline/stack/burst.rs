@@ -5,8 +5,8 @@
 //! reconstruction to produce a higher-resolution image.
 
 use super::{
-    StackError, StackInput, StackKind, StackOperation, StackOutput, StackPhase, StackProgress,
-    StackMetadata,
+    StackError, StackInput, StackKind, StackMetadata, StackOperation, StackOutput, StackPhase,
+    StackProgress,
 };
 use std::time::Instant;
 
@@ -194,7 +194,10 @@ impl StackOperation for BurstStack {
                         (x0, y0 + 1, (1.0 - fx) * fy),
                         (x0 + 1, y0 + 1, fx * fy),
                     ] {
-                        if ox >= 0 && oy >= 0 && (ox as usize) < out_width && (oy as usize) < out_height
+                        if ox >= 0
+                            && oy >= 0
+                            && (ox as usize) < out_width
+                            && (oy as usize) < out_height
                         {
                             let dst_idx = (oy as usize * out_width + ox as usize) * 3;
                             let w_idx = oy as usize * out_width + ox as usize;
@@ -300,10 +303,7 @@ mod tests {
     fn test_burst_min_frames() {
         let stack = BurstStack::new();
         let input = StackInput {
-            frames: vec![
-                make_frame("a", 16, 16),
-                make_frame("b", 16, 16),
-            ],
+            frames: vec![make_frame("a", 16, 16), make_frame("b", 16, 16)],
             options: StackOptions::default(),
         };
         // Burst needs at least 4 frames

@@ -124,8 +124,7 @@ impl<'a> TemperatureSlider<'a> {
                 egui::vec2(24.0, self.ctx.control_height() * 0.5),
                 egui::Sense::hover(),
             );
-            ui.painter()
-                .rect_filled(rect, 2.0, bar_color);
+            ui.painter().rect_filled(rect, 2.0, bar_color);
 
             response
         })

@@ -154,8 +154,7 @@ impl<'a> ConfirmDialog<'a> {
                     if crate::button::primary_button(self.ctx, ui, &self.confirm_label).clicked() {
                         confirmed = true;
                     }
-                    if crate::button::secondary_button(self.ctx, ui, &self.cancel_label).clicked()
-                    {
+                    if crate::button::secondary_button(self.ctx, ui, &self.cancel_label).clicked() {
                         // Cancel handled via open flag
                     }
                 });

@@ -214,7 +214,12 @@ pub trait Platform: Send + Sync {
     fn import_document(&self, path: &Path, name: &str) -> Result<ImportResult, PlatformError>;
 
     /// Export data to the system (share sheet, save dialog).
-    fn export_document(&self, data: &[u8], name: &str, format: &str) -> Result<PathBuf, PlatformError>;
+    fn export_document(
+        &self,
+        data: &[u8],
+        name: &str,
+        format: &str,
+    ) -> Result<PathBuf, PlatformError>;
 
     /// List all photos in the library.
     fn list_library(&self) -> Result<Vec<ImportResult>, PlatformError>;
@@ -331,7 +336,12 @@ impl Platform for MockPlatform {
         })
     }
 
-    fn export_document(&self, _data: &[u8], name: &str, _format: &str) -> Result<PathBuf, PlatformError> {
+    fn export_document(
+        &self,
+        _data: &[u8],
+        name: &str,
+        _format: &str,
+    ) -> Result<PathBuf, PlatformError> {
         Ok(PathBuf::from(format!("/tmp/{}", name)))
     }
 
@@ -412,7 +422,11 @@ impl Platform for MockPlatform {
         true
     }
 
-    fn show_progress_notification(&self, _title: &str, _progress: f32) -> Result<(), PlatformError> {
+    fn show_progress_notification(
+        &self,
+        _title: &str,
+        _progress: f32,
+    ) -> Result<(), PlatformError> {
         Ok(())
     }
 
@@ -443,7 +457,10 @@ mod tests {
     fn test_device_orientation_rotation() {
         assert_eq!(DeviceOrientation::Portrait.rotation_degrees(), 0.0);
         assert_eq!(DeviceOrientation::LandscapeLeft.rotation_degrees(), 90.0);
-        assert_eq!(DeviceOrientation::PortraitUpsideDown.rotation_degrees(), 180.0);
+        assert_eq!(
+            DeviceOrientation::PortraitUpsideDown.rotation_degrees(),
+            180.0
+        );
         assert_eq!(DeviceOrientation::LandscapeRight.rotation_degrees(), 270.0);
     }
 

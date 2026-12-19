@@ -89,12 +89,7 @@ impl<'a> FusionPreview<'a> {
     ///
     /// In a real implementation, the image data would be provided
     /// via a texture handle from the GPU pipeline.
-    pub fn show(
-        self,
-        ui: &mut Ui,
-        texture: Option<egui::TextureId>,
-        image_size: Vec2,
-    ) -> Response {
+    pub fn show(self, ui: &mut Ui, texture: Option<egui::TextureId>, image_size: Vec2) -> Response {
         let available = ui.available_size();
         let aspect = image_size.x / image_size.y.max(1.0);
         let display_size = calculate_aspect_fit(available, aspect) * self.zoom;
@@ -144,7 +139,10 @@ impl<'a> FusionPreview<'a> {
     fn draw_ghost_area(&self, painter: &egui::Painter, rect: Rect, ghost: &GhostArea) {
         let (x, y, w, h) = ghost.bounds;
         let ghost_rect = Rect::from_min_size(
-            Pos2::new(rect.left() + x * rect.width(), rect.top() + y * rect.height()),
+            Pos2::new(
+                rect.left() + x * rect.width(),
+                rect.top() + y * rect.height(),
+            ),
             Vec2::new(w * rect.width(), h * rect.height()),
         );
 
@@ -192,10 +190,8 @@ impl<'a> FusionPreview<'a> {
         };
 
         let badge_size = Vec2::new(64.0, 20.0);
-        let badge_rect = Rect::from_min_size(
-            Pos2::new(rect.left() + 8.0, rect.top() + 8.0),
-            badge_size,
-        );
+        let badge_rect =
+            Rect::from_min_size(Pos2::new(rect.left() + 8.0, rect.top() + 8.0), badge_size);
 
         let badge_color = self.ctx.color(&semantic::stacking::HDR_BADGE);
         painter.rect_filled(badge_rect, 4.0, badge_color);

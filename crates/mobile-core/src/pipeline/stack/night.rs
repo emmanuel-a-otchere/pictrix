@@ -5,8 +5,8 @@
 //! image with reduced noise and suppressed star trails.
 
 use super::{
-    GhostArea, StackError, StackInput, StackKind, StackOperation, StackOutput, StackPhase,
-    StackProgress, StackMetadata,
+    GhostArea, StackError, StackInput, StackKind, StackMetadata, StackOperation, StackOutput,
+    StackPhase, StackProgress,
 };
 use std::time::Instant;
 
@@ -193,10 +193,7 @@ impl StackOperation for NightStack {
                 if self.star_suppression && values.len() >= 4 {
                     values.sort_by(|a, b| a.partial_cmp(b).unwrap());
                     let median = values[values.len() / 2];
-                    let mad = values
-                        .iter()
-                        .map(|v| (v - median).abs())
-                        .sum::<f32>()
+                    let mad = values.iter().map(|v| (v - median).abs()).sum::<f32>()
                         / values.len() as f32;
                     let threshold = median + 3.0 * mad.max(0.01);
 
@@ -232,7 +229,9 @@ impl StackOperation for NightStack {
                         let mut sum = 0.0f32;
                         for dy in -1..=1 {
                             for dx in -1..=1 {
-                                let nidx = ((y as i32 + dy) as usize * width + (x as i32 + dx) as usize) * 3;
+                                let nidx = ((y as i32 + dy) as usize * width
+                                    + (x as i32 + dx) as usize)
+                                    * 3;
                                 sum += output[nidx + channel];
                             }
                         }
@@ -250,10 +249,7 @@ impl StackOperation for NightStack {
             phase: StackPhase::Complete,
             phase_progress: 1.0,
             overall_progress: 1.0,
-            message: format!(
-                "Night stack complete ({} hot pixels corrected)",
-                hot_count
-            ),
+            message: format!("Night stack complete ({} hot pixels corrected)", hot_count),
             current_frame: total_frames,
             total_frames,
         });

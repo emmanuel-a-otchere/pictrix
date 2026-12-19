@@ -148,10 +148,7 @@ impl AiJobScheduler {
 
     /// Get the number of queued jobs.
     pub fn queue_length(&self) -> usize {
-        self.jobs
-            .lock()
-            .map(|j| j.len())
-            .unwrap_or(0)
+        self.jobs.lock().map(|j| j.len()).unwrap_or(0)
     }
 
     /// Process the next job in the queue.

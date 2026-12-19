@@ -151,11 +151,11 @@ impl LibraryState {
             .collect();
 
         match self.sort {
-            LibrarySort::DateNewest => photos.sort_by(|a, b| b.timestamp_ms.cmp(&a.timestamp_ms)),
-            LibrarySort::DateOldest => photos.sort_by(|a, b| a.timestamp_ms.cmp(&b.timestamp_ms)),
+            LibrarySort::DateNewest => photos.sort_by_key(|a| std::cmp::Reverse(a.timestamp_ms)),
+            LibrarySort::DateOldest => photos.sort_by_key(|a| a.timestamp_ms),
             LibrarySort::NameAscending => photos.sort_by(|a, b| a.name.cmp(&b.name)),
             LibrarySort::NameDescending => photos.sort_by(|a, b| b.name.cmp(&a.name)),
-            LibrarySort::RatingDescending => photos.sort_by(|a, b| b.rating.cmp(&a.rating)),
+            LibrarySort::RatingDescending => photos.sort_by_key(|a| std::cmp::Reverse(a.rating)),
         }
 
         photos
@@ -938,7 +938,10 @@ mod tests {
         assert_eq!(CaptureMode::Photo.to_stack_kind(), None);
         assert_eq!(CaptureMode::Hdr.to_stack_kind(), Some(StackKind::Hdr));
         assert_eq!(CaptureMode::Focus.to_stack_kind(), Some(StackKind::Focus));
-        assert_eq!(CaptureMode::Panorama.to_stack_kind(), Some(StackKind::Panorama));
+        assert_eq!(
+            CaptureMode::Panorama.to_stack_kind(),
+            Some(StackKind::Panorama)
+        );
     }
 
     #[test]

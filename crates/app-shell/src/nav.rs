@@ -208,7 +208,7 @@ impl NavStack {
 
     fn pop(&mut self) -> NavResult {
         // First try to dismiss modal
-        if let Some(_) = self.modal_stack.pop() {
+        if self.modal_stack.pop().is_some() {
             return NavResult::ModalDismissed;
         }
 
@@ -268,9 +268,7 @@ impl NavStack {
     }
 
     fn handle_deep_link(&mut self, url: &str) -> NavResult {
-        let path = url
-            .trim_start_matches("pictrix://")
-            .trim_start_matches('/');
+        let path = url.trim_start_matches("pictrix://").trim_start_matches('/');
 
         let route = match Route::from_path(path) {
             Some(r) => r,

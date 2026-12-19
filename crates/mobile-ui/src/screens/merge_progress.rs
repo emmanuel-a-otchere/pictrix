@@ -7,7 +7,8 @@ use design_components::stacking::{StackProgressView, StackStatus};
 use design_tokens::semantic;
 use mobile_app::state::MergeJobStatus;
 
-pub fn render(app: &mut MobileApp, ctx: &egui::Context) {    let tokens = app.tokens.clone();
+pub fn render(app: &mut MobileApp, ctx: &egui::Context) {
+    let tokens = app.tokens.clone();
     let cc = design_components::ComponentContext::new(tokens.as_ref());
     // Find the active job from route args
     let job_id = app.nav.current().and_then(|e| e.args.job_id.clone());
@@ -68,12 +69,7 @@ pub fn render(app: &mut MobileApp, ctx: &egui::Context) {    let tokens = app.to
                                 .show(ui)
                                 .clicked()
                             {
-                                app.state.merge.update_job(
-                                    &job.id,
-                                    MergeJobStatus::Cancelled,
-                                    job.progress,
-                                    "Cancelled",
-                                );
+                                app.cancel_merge_job(&job.id);
                             }
                         }
                         MergeJobStatus::Complete => {
@@ -93,7 +89,10 @@ pub fn render(app: &mut MobileApp, ctx: &egui::Context) {    let tokens = app.to
                                 }
                             }
                             ui.add_space(cc.spacing("2"));
-                            if ThemedButton::new(cc, "Done").full_width(true).show(ui).clicked()
+                            if ThemedButton::new(cc, "Done")
+                                .full_width(true)
+                                .show(ui)
+                                .clicked()
                             {
                                 app.navigate(NavAction::Pop);
                             }
@@ -118,7 +117,10 @@ pub fn render(app: &mut MobileApp, ctx: &egui::Context) {    let tokens = app.to
                             }
                         }
                         MergeJobStatus::Cancelled => {
-                            if ThemedButton::new(cc, "Done").full_width(true).show(ui).clicked()
+                            if ThemedButton::new(cc, "Done")
+                                .full_width(true)
+                                .show(ui)
+                                .clicked()
                             {
                                 app.navigate(NavAction::Pop);
                             }

@@ -39,10 +39,7 @@ pub fn to_jbytearray<'a>(
 
 /// Convert a JNI byte array to a Rust vector.
 #[cfg(target_os = "android")]
-pub fn from_jbytearray(
-    env: &mut JNIEnv,
-    array: JObject,
-) -> Result<Vec<u8>, jni::errors::Error> {
+pub fn from_jbytearray(env: &mut JNIEnv, array: JObject) -> Result<Vec<u8>, jni::errors::Error> {
     let array = array.cast_local()?; // Ensure it's a local reference
     let length = env.get_array_length(&array)?;
     let mut data = vec![0i8; length as usize];

@@ -7,7 +7,8 @@ use design_components::slider::ThemedSlider;
 use design_tokens::semantic;
 use mobile_app::state::ExportFormat;
 
-pub fn render(app: &mut MobileApp, ctx: &egui::Context) {    let tokens = app.tokens.clone();
+pub fn render(app: &mut MobileApp, ctx: &egui::Context) {
+    let tokens = app.tokens.clone();
     let cc = design_components::ComponentContext::new(tokens.as_ref());
     egui::Window::new("Export")
         .collapsible(false)

@@ -83,7 +83,8 @@ impl<'a> StackProgressView<'a> {
             ui.horizontal(|ui| {
                 let status_color = self.status_color();
                 let (dot_rect, _) = ui.allocate_exact_size(Vec2::new(8.0, 8.0), Sense::hover());
-                ui.painter().circle_filled(dot_rect.center(), 4.0, status_color);
+                ui.painter()
+                    .circle_filled(dot_rect.center(), 4.0, status_color);
 
                 ui.label(
                     RichText::new(self.status.label())
@@ -185,7 +186,8 @@ impl<'a> StackProgressRing<'a> {
     }
 
     pub fn show(self, ui: &mut Ui) -> Response {
-        let (rect, response) = ui.allocate_exact_size(Vec2::new(self.size, self.size), Sense::hover());
+        let (rect, response) =
+            ui.allocate_exact_size(Vec2::new(self.size, self.size), Sense::hover());
         let painter = ui.painter_at(rect);
         let center = rect.center();
         let radius = self.size / 2.0 - 4.0;
@@ -215,7 +217,9 @@ impl<'a> StackProgressRing<'a> {
         }
 
         // Center label
-        let label_text = self.label.unwrap_or_else(|| format!("{}%", (self.progress * 100.0) as i32));
+        let label_text = self
+            .label
+            .unwrap_or_else(|| format!("{}%", (self.progress * 100.0) as i32));
         painter.text(
             center,
             egui::Align2::CENTER_CENTER,
@@ -284,9 +288,7 @@ mod tests {
         let provider = SharedTokenProvider::new(themes::PLAIN_GREY_DARK.clone());
         let ctx = ComponentContext::new(&provider);
 
-        let ring = StackProgressRing::new(&ctx, 0.75)
-            .size(64.0)
-            .label("75%");
+        let ring = StackProgressRing::new(&ctx, 0.75).size(64.0).label("75%");
 
         assert_eq!(ring.progress, 0.75);
         assert_eq!(ring.size, 64.0);

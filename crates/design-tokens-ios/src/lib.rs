@@ -15,17 +15,17 @@ use design_tokens::{
 
 /// iOS-specific platform metrics following Apple HIG.
 pub const IOS_METRICS: PlatformMetrics = PlatformMetrics {
-    control_height: 44.0,       // Apple HIG: 44pt minimum touch target
-    touch_target: 44.0,         // Apple HIG: 44pt minimum
-    toolbar_height: 44.0,       // iOS: 44pt navigation bar (standard)
-    card_radius: 10.0,          // iOS: 10pt card corner radius
-    bottom_sheet_radius: 10.0,  // iOS: 10pt sheet corner radius
-    fab_margin: 16.0,           // iOS: 16pt margin
-    tab_bar_height: 49.0,       // iOS: 49pt tab bar (standard)
-    ripple_enabled: false,      // iOS has no ripple effect
-    haptic_enabled: true,       // iOS haptic feedback (UIImpactFeedbackGenerator)
-    content_margin: 16.0,       // iOS: 16pt content margin
-    card_gap: 8.0,              // iOS: 8pt card gap (grouped lists)
+    control_height: 44.0,      // Apple HIG: 44pt minimum touch target
+    touch_target: 44.0,        // Apple HIG: 44pt minimum
+    toolbar_height: 44.0,      // iOS: 44pt navigation bar (standard)
+    card_radius: 10.0,         // iOS: 10pt card corner radius
+    bottom_sheet_radius: 10.0, // iOS: 10pt sheet corner radius
+    fab_margin: 16.0,          // iOS: 16pt margin
+    tab_bar_height: 49.0,      // iOS: 49pt tab bar (standard)
+    ripple_enabled: false,     // iOS has no ripple effect
+    haptic_enabled: true,      // iOS haptic feedback (UIImpactFeedbackGenerator)
+    content_margin: 16.0,      // iOS: 16pt content margin
+    card_gap: 8.0,             // iOS: 8pt card gap (grouped lists)
 };
 
 /// iOS token provider that wraps the shared provider with iOS-specific overrides.
@@ -68,6 +68,7 @@ impl TokenProvider for IosTokenProvider {
 }
 
 #[cfg(test)]
+#[allow(clippy::assertions_on_constants)]
 mod tests {
     use super::*;
 
@@ -100,7 +101,9 @@ mod tests {
     fn test_platform_differences() {
         let android = design_tokens::PlatformMetrics::default();
         // iOS has larger touch targets
-        assert!(IOS_METRICS.touch_target >= android.touch_target || IOS_METRICS.touch_target == 44.0);
+        assert!(
+            IOS_METRICS.touch_target >= android.touch_target || IOS_METRICS.touch_target == 44.0
+        );
         // iOS has no ripple
         assert!(!IOS_METRICS.ripple_enabled);
         // iOS tab bar is shorter

@@ -5,8 +5,8 @@
 //! estimation, and multi-band blending.
 
 use super::{
-    PanoramaProjection, StackError, StackInput, StackKind, StackOperation, StackOutput,
-    StackPhase, StackProgress, StackMetadata,
+    PanoramaProjection, StackError, StackInput, StackKind, StackMetadata, StackOperation,
+    StackOutput, StackPhase, StackProgress,
 };
 use std::time::Instant;
 
@@ -55,10 +55,10 @@ impl PanoramaStack {
         for offset in -max_offset..=max_offset {
             let mut score = 0.0f32;
             let mut count = 0usize;
-            for x in 0..width {
+            for (x, &a_val) in sig_a.iter().enumerate().take(width) {
                 let bx = x as i32 + offset;
                 if bx >= 0 && bx < width as i32 {
-                    score += sig_a[x] * sig_b[bx as usize];
+                    score += a_val * sig_b[bx as usize];
                     count += 1;
                 }
             }
@@ -303,10 +303,7 @@ mod tests {
     fn test_panorama_height_mismatch() {
         let stack = PanoramaStack::new();
         let input = StackInput {
-            frames: vec![
-                make_frame("a", 64, 48, 0.5),
-                make_frame("b", 64, 64, 0.5),
-            ],
+            frames: vec![make_frame("a", 64, 48, 0.5), make_frame("b", 64, 64, 0.5)],
             options: StackOptions::default(),
         };
         assert!(matches!(
