@@ -5,6 +5,7 @@
 
 pub mod alignment;
 pub mod basicadj;
+pub mod develop;
 pub mod geometry;
 pub mod noise;
 pub mod raw_loader;

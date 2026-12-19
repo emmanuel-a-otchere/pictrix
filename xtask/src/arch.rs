@@ -99,7 +99,14 @@ const RULES: &[DependencyRule] = &[
     },
     DependencyRule {
         crate_name: "mobile-core",
-        allowed: &["serde", "serde_json", "anyhow", "thiserror", "rayon"],
+        allowed: &[
+            "serde",
+            "serde_json",
+            "anyhow",
+            "thiserror",
+            "rayon",
+            "image",
+        ],
         forbidden: &[
             "egui",
             "eframe",
@@ -157,7 +164,6 @@ const RULES: &[DependencyRule] = &[
             "design-components",
             "egui",
             "log",
-            "image",
         ],
         forbidden: &[
             "mobile-gpu",

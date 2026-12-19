@@ -38,6 +38,21 @@ pub fn render(app: &mut MobileApp, ctx: &egui::Context) {
             // Pending frames banner
             if !app.state.merge.pending_frames.is_empty() {
                 ThemedCard::new(cc).show(ui, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(cc.caption("Stack type"));
+                        for kind in StackKind::ALL {
+                            let selected = app.state.merge.detected_kind == Some(kind);
+                            let button = if selected {
+                                ThemedButton::new(cc, kind.label()).variant(ButtonVariant::Primary)
+                            } else {
+                                ThemedButton::new(cc, kind.label())
+                            };
+                            if button.show(ui).clicked() {
+                                app.state.merge.detected_kind = Some(kind);
+                            }
+                        }
+                    });
+                    ui.add_space(cc.spacing("2"));
                     ui.horizontal(|ui| {
                         ui.label(cc.body(format!(
                             "{} frames ready to merge",
@@ -274,66 +289,18 @@ fn try_load_image_file(
     focus_distance: Option<f32>,
     timestamp_ms: u64,
 ) -> Option<mobile_core::pipeline::stack::StackFrame> {
-    use image::GenericImageView;
     use mobile_core::pipeline::stack::StackFrame;
+    use mobile_core::raster::RasterImage;
     use std::path::Path;
 
-    let path = Path::new(path);
-    if !path.exists() {
-        return None;
-    }
-
-    let img = image::open(path).ok()?;
-    let (orig_width, orig_height) = img.dimensions();
-
-    // Downscale to max 512px wide for processing speed
-    const MAX_WIDTH: u32 = 512;
-    let (width, height) = if orig_width > MAX_WIDTH {
-        let scale = MAX_WIDTH as f32 / orig_width as f32;
-        (MAX_WIDTH, (orig_height as f32 * scale) as u32)
-    } else {
-        (orig_width, orig_height)
-    };
-
-    let rgb = img.to_rgb8();
-    let mut data = Vec::with_capacity((width * height * 3) as usize);
-
-    for y in 0..height {
-        for x in 0..width {
-            let src_x = if width == orig_width {
-                x
-            } else {
-                (x as f32 * orig_width as f32 / width as f32) as u32
-            };
-            let src_y = if height == orig_height {
-                y
-            } else {
-                (y as f32 * orig_height as f32 / height as f32) as u32
-            };
-            let pixel = rgb.get_pixel(src_x.min(orig_width - 1), src_y.min(orig_height - 1));
-            data.push(srgb_to_linear(pixel[0]));
-            data.push(srgb_to_linear(pixel[1]));
-            data.push(srgb_to_linear(pixel[2]));
-        }
-    }
-
+    let image = RasterImage::from_path(Path::new(path), 512).ok()?;
     Some(StackFrame {
         id: id.to_string(),
-        data,
-        width,
-        height,
+        data: image.data,
+        width: image.width,
+        height: image.height,
         exposure,
         focus_distance,
         timestamp_ms,
     })
-}
-
-/// Convert an sRGB u8 value to linear f32 (0.0-1.0).
-fn srgb_to_linear(value: u8) -> f32 {
-    let srgb = value as f32 / 255.0;
-    if srgb <= 0.04045 {
-        srgb / 12.92
-    } else {
-        ((srgb + 0.055) / 1.055).powf(2.4)
-    }
 }

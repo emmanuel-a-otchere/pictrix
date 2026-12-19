@@ -4,7 +4,7 @@ use crate::app::MobileApp;
 use app_shell::{NavAction, Route, RouteArgs};
 use design_components::button::{ButtonVariant, ThemedButton};
 use design_components::photo::exposure_slider::ExposureSlider;
-use design_components::photo::histogram::{HistogramData, HistogramView};
+use design_components::photo::histogram::HistogramView;
 use design_components::slider::{BipolarSlider, ThemedSlider};
 use design_components::ComponentContext;
 use design_tokens::semantic;
@@ -12,6 +12,7 @@ use mobile_app::state::DevelopTool;
 
 pub fn render(app: &mut MobileApp, ctx: &egui::Context) {
     let tokens = app.tokens.clone();
+    let preview = app.develop_preview(ctx);
     let cc = design_components::ComponentContext::new(tokens.as_ref());
     egui::CentralPanel::default()
         .frame(egui::Frame::NONE.fill(cc.color(&semantic::surface::BACKGROUND)))
@@ -79,13 +80,39 @@ pub fn render(app: &mut MobileApp, ctx: &egui::Context) {
                 cc.corner_radius(cc.card_radius()),
                 cc.color(&semantic::surface::CARD),
             );
-            ui.painter().text(
-                rect.center(),
-                egui::Align2::CENTER_CENTER,
-                "Image Preview",
-                egui::FontId::proportional(16.0),
-                cc.color(&semantic::text::SECONDARY),
-            );
+            match preview.as_ref() {
+                Some(Ok(rendered)) => {
+                    let image_size = egui::vec2(rendered.width as f32, rendered.height as f32);
+                    let scale = (rect.width() / image_size.x)
+                        .min(rect.height() / image_size.y)
+                        .min(1.0);
+                    let fitted = egui::Rect::from_center_size(rect.center(), image_size * scale);
+                    ui.painter().image(
+                        rendered.texture.id(),
+                        fitted,
+                        egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+                        egui::Color32::WHITE,
+                    );
+                }
+                Some(Err(error)) => {
+                    ui.painter().text(
+                        rect.center(),
+                        egui::Align2::CENTER_CENTER,
+                        format!("Unable to load image\n{}", error),
+                        egui::FontId::proportional(14.0),
+                        cc.color(&semantic::feedback::DANGER),
+                    );
+                }
+                None => {
+                    ui.painter().text(
+                        rect.center(),
+                        egui::Align2::CENTER_CENTER,
+                        "No photo selected",
+                        egui::FontId::proportional(16.0),
+                        cc.color(&semantic::text::SECONDARY),
+                    );
+                }
+            }
 
             // Tap to fullscreen
             if response.clicked() {
@@ -102,7 +129,11 @@ pub fn render(app: &mut MobileApp, ctx: &egui::Context) {
 
             // Histogram
             if app.state.develop.show_histogram {
-                let hist_data = HistogramData::default();
+                let hist_data = preview
+                    .as_ref()
+                    .and_then(|result| result.as_ref().ok())
+                    .map(|rendered| rendered.histogram.clone())
+                    .unwrap_or_default();
                 HistogramView::new(cc, &hist_data)
                     .show_clipping(true)
                     .show(ui);

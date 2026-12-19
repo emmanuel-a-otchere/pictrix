@@ -13,6 +13,7 @@
 pub mod color_math;
 pub mod matrix;
 pub mod pipeline;
+pub mod raster;
 pub mod sidecar;
 
 /// Source revision of the CalibRaw codebase this was ported from.

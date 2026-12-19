@@ -1714,6 +1714,8 @@ dependencies = [
  "num-traits",
  "png",
  "tiff",
+ "zune-core",
+ "zune-jpeg",
 ]
 
 [[package]]
@@ -2070,6 +2072,7 @@ name = "mobile-core"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "image",
  "serde",
  "serde_json",
  "tempfile",
@@ -2741,8 +2744,10 @@ dependencies = [
  "eframe",
  "egui",
  "env_logger",
+ "image",
  "log",
  "mobile-app",
+ "mobile-core",
  "mobile-ffi",
  "mobile-ui",
 ]

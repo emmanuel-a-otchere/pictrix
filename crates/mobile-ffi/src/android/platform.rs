@@ -40,6 +40,19 @@ impl Platform for AndroidPlatform {
         ))
     }
 
+    fn save_library_document(
+        &self,
+        data: &[u8],
+        name: &str,
+        format: &str,
+    ) -> Result<ImportResult, PlatformError> {
+        log::info!("[Android] save_library_document: {} ({})", name, format);
+        let _ = data;
+        Err(PlatformError::NotSupported(
+            "JNI bridge not initialized".to_string(),
+        ))
+    }
+
     fn export_document(
         &self,
         data: &[u8],

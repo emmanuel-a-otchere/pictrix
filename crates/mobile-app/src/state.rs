@@ -236,6 +236,7 @@ pub struct DevelopState {
     pub show_histogram: bool,
     /// Whether before/after compare is active.
     pub comparing: bool,
+    pub revision: u64,
 }
 
 /// Active tool in Develop.
@@ -277,6 +278,7 @@ impl DevelopState {
             pan_offset: (0.0, 0.0),
             show_histogram: true,
             comparing: false,
+            revision: 0,
         }
     }
 
@@ -289,6 +291,7 @@ impl DevelopState {
         self.redo_stack.clear();
         self.zoom = 1.0;
         self.pan_offset = (0.0, 0.0);
+        self.revision = self.revision.wrapping_add(1);
     }
 
     /// Close the current photo.
@@ -296,6 +299,7 @@ impl DevelopState {
         self.photo_id = None;
         self.undo_stack.clear();
         self.redo_stack.clear();
+        self.revision = self.revision.wrapping_add(1);
     }
 
     /// Apply an exposure change, recording it in the undo stack.
@@ -310,6 +314,7 @@ impl DevelopState {
             self.undo_stack.push(action);
             self.redo_stack.clear();
             self.exposure = new_exposure;
+            self.revision = self.revision.wrapping_add(1);
         }
     }
 
@@ -325,6 +330,7 @@ impl DevelopState {
             self.undo_stack.push(action);
             self.redo_stack.clear();
             self.geometry = new_geometry;
+            self.revision = self.revision.wrapping_add(1);
         }
     }
 
@@ -343,6 +349,7 @@ impl DevelopState {
                 previous_exposure: current_exposure,
                 previous_geometry: current_geometry,
             });
+            self.revision = self.revision.wrapping_add(1);
             true
         } else {
             false
@@ -364,6 +371,7 @@ impl DevelopState {
                 previous_exposure: current_exposure,
                 previous_geometry: current_geometry,
             });
+            self.revision = self.revision.wrapping_add(1);
             true
         } else {
             false

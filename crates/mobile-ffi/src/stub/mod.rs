@@ -98,6 +98,26 @@ impl Platform for StubPlatform {
         })
     }
 
+    fn save_library_document(
+        &self,
+        data: &[u8],
+        name: &str,
+        format: &str,
+    ) -> Result<ImportResult, PlatformError> {
+        let dest = self.library_dir.join(name);
+        if let Some(parent) = dest.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| PlatformError::Storage(e.to_string()))?;
+        }
+        std::fs::write(&dest, data).map_err(|e| PlatformError::Storage(e.to_string()))?;
+        Ok(ImportResult {
+            photo_id: format!("stub-{}", name),
+            local_path: dest,
+            original_name: name.to_string(),
+            size_bytes: data.len() as u64,
+            format: format.to_string(),
+        })
+    }
+
     fn export_document(
         &self,
         data: &[u8],

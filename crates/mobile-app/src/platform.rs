@@ -213,6 +213,13 @@ pub trait Platform: Send + Sync {
     /// Import a document into the app's library.
     fn import_document(&self, path: &Path, name: &str) -> Result<ImportResult, PlatformError>;
 
+    fn save_library_document(
+        &self,
+        data: &[u8],
+        name: &str,
+        format: &str,
+    ) -> Result<ImportResult, PlatformError>;
+
     /// Export data to the system (share sheet, save dialog).
     fn export_document(
         &self,
@@ -333,6 +340,21 @@ impl Platform for MockPlatform {
             original_name: name.to_string(),
             size_bytes: 1024,
             format: "jpeg".to_string(),
+        })
+    }
+
+    fn save_library_document(
+        &self,
+        data: &[u8],
+        name: &str,
+        format: &str,
+    ) -> Result<ImportResult, PlatformError> {
+        Ok(ImportResult {
+            photo_id: format!("mock-{}", name),
+            local_path: PathBuf::from(format!("/tmp/{}", name)),
+            original_name: name.to_string(),
+            size_bytes: data.len() as u64,
+            format: format.to_string(),
         })
     }
 

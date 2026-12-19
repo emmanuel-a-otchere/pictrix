@@ -11,6 +11,7 @@ use crate::state::{
 use mobile_core::pipeline::stack::{
     StackFrame, StackInput, StackKind, StackOptions, StackOutput, StackRegistry,
 };
+use mobile_core::raster::RasterImage;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -117,7 +118,6 @@ impl LibraryService {
 
 /// Merge service — orchestrates stacking operations.
 pub struct MergeService {
-    #[allow(dead_code)]
     platform: Arc<dyn Platform>,
     registry: StackRegistry,
 }
@@ -274,6 +274,40 @@ impl MergeService {
                 Err(MergeError::ProcessingFailed(e.to_string()))
             }
         }
+    }
+
+    pub fn save_output(
+        &self,
+        output: &StackOutput,
+        job_id: &str,
+    ) -> Result<LibraryPhoto, MergeError> {
+        let image = RasterImage::new(output.width, output.height, output.data.clone())
+            .map_err(|error| MergeError::ProcessingFailed(error.to_string()))?;
+        let bytes = image
+            .encode_png()
+            .map_err(|error| MergeError::ProcessingFailed(error.to_string()))?;
+        let name = format!("pictrix-{}-{}.png", output.kind.label(), job_id)
+            .replace(' ', "-")
+            .to_lowercase();
+        let saved = self.platform.save_library_document(&bytes, &name, "png")?;
+        Ok(LibraryPhoto {
+            id: saved.photo_id,
+            name: saved.original_name,
+            path: saved.local_path.display().to_string(),
+            width: output.width,
+            height: output.height,
+            format: saved.format,
+            size_bytes: saved.size_bytes,
+            timestamp_ms: SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_millis() as u64,
+            has_edits: false,
+            stack_kind: Some(output.kind),
+            rating: 0,
+            favorite: false,
+            color_label: None,
+        })
     }
 
     /// Cancel a merge job.
@@ -500,6 +534,9 @@ pub enum MergeError {
 
     #[error("Processing failed: {0}")]
     ProcessingFailed(String),
+
+    #[error("Platform storage failed: {0}")]
+    Platform(#[from] PlatformError),
 }
 
 impl From<mobile_core::pipeline::stack::StackError> for MergeError {
