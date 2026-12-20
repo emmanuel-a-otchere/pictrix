@@ -1,8 +1,9 @@
 use super::{
-    is_raw_extension, CaptureMetadata, CfaKind, LoadedRaw, RawDecoder, RawError, SensorSamples,
+    camera_color_matrix_to_d50, fold_camera_rows, is_raw_extension, CaptureMetadata, CfaKind,
+    ColorIlluminant, LoadedRaw, RawDecoder, RawError, SensorSamples,
 };
-use crate::color_math::{bradford_adaptation, D65_XYZ, DNG_PCS_D50_XYZ};
-use crate::matrix::{invert, multiply, Matrix3, IDENTITY3};
+use crate::color_math::{D65_XYZ, DNG_PCS_D50_XYZ};
+use crate::matrix::{Matrix3, IDENTITY3};
 use rawler::decoders::{Orientation, RawDecodeParams, RawMetadata};
 use rawler::formats::tiff::{Rational, SRational};
 use rawler::imgop::xyz::Illuminant;
@@ -468,41 +469,12 @@ fn selected_xyz_to_cam(image: &RawImage) -> Result<(Illuminant, Matrix3), RawErr
 
 fn camera_color_matrix(image: &RawImage) -> Result<Matrix3, RawError> {
     let (illuminant, xyz_to_cam) = selected_xyz_to_cam(image)?;
-    let white = illuminant_white(illuminant);
-    let mut normalized = xyz_to_cam;
-    for row in &mut normalized {
-        let response = row[0] * white[0] + row[1] * white[1] + row[2] * white[2];
-        if !response.is_finite() || response.abs() < 1e-12 {
-            return Err(RawError::RefusedFormat(
-                "RAW camera color matrix has an invalid white response".to_string(),
-            ));
-        }
-        for value in row {
-            *value /= response;
-        }
-    }
-    let mut camera_to_xyz = invert(normalized).ok_or_else(|| {
-        RawError::RefusedFormat("RAW camera color matrix is singular".to_string())
-    })?;
-    if illuminant == Illuminant::D65 {
-        let adaptation = bradford_adaptation(D65_XYZ, DNG_PCS_D50_XYZ)
-            .ok_or_else(|| RawError::RefusedFormat("D65 to D50 adaptation failed".to_string()))?;
-        camera_to_xyz = multiply(adaptation, camera_to_xyz);
-    }
-    if !camera_to_xyz
-        .iter()
-        .flatten()
-        .all(|value| value.is_finite())
-        || camera_to_xyz
-            .iter()
-            .flatten()
-            .all(|value| value.abs() < 1e-12)
-    {
-        return Err(RawError::RefusedFormat(
-            "RAW camera color matrix is invalid".to_string(),
-        ));
-    }
-    Ok(camera_to_xyz)
+    let illuminant = if illuminant == Illuminant::D50 {
+        ColorIlluminant::D50
+    } else {
+        ColorIlluminant::D65
+    };
+    camera_color_matrix_to_d50(xyz_to_cam, illuminant)
 }
 
 fn matrix_from_flat(flat: &[f32]) -> Result<Matrix3, RawError> {
@@ -531,18 +503,6 @@ fn matrix_from_flat(flat: &[f32]) -> Result<Matrix3, RawError> {
             flat.len()
         ))),
     }
-}
-
-fn fold_camera_rows(rows: [[f32; 3]; 4]) -> Matrix3 {
-    [
-        rows[0],
-        [
-            (rows[1][0] + rows[3][0]) * 0.5,
-            (rows[1][1] + rows[3][1]) * 0.5,
-            (rows[1][2] + rows[3][2]) * 0.5,
-        ],
-        rows[2],
-    ]
 }
 
 fn positive(value: Option<Rational>) -> f32 {

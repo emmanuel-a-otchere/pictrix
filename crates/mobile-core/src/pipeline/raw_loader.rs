@@ -3,14 +3,14 @@
 //! Ported (simplified) from CalibRaw's `pipeline/raw_loader.rs`.
 //! Defines a backend-agnostic `RawDecoder` trait with a unified `LoadedRaw`
 //! output type. Backends (rawler, LibRaw) implement the trait.
-//!
-//! The Rawler backend is available by default. LibRaw support remains a separate backend implementation.
 
+mod libraw_loader;
 mod rawler_loader;
+pub use libraw_loader::LibRawDecoder;
 pub use rawler_loader::RawlerDecoder;
 
 use crate::color_math::{bradford_adaptation, xyz_d65_to_linear_srgb, D65_XYZ, DNG_PCS_D50_XYZ};
-use crate::matrix::{transform, IDENTITY3};
+use crate::matrix::{invert, multiply, transform, Matrix3, IDENTITY3};
 use crate::raster::{RasterError, RasterImage, RasterSourceKind};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -377,10 +377,69 @@ pub enum RawError {
     NotFound(String),
 }
 
+#[derive(Clone, Copy)]
+pub(super) enum ColorIlluminant {
+    D50,
+    D65,
+}
+
+pub(super) fn fold_camera_rows(rows: [[f32; 3]; 4]) -> Matrix3 {
+    [
+        rows[0],
+        [
+            (rows[1][0] + rows[3][0]) * 0.5,
+            (rows[1][1] + rows[3][1]) * 0.5,
+            (rows[1][2] + rows[3][2]) * 0.5,
+        ],
+        rows[2],
+    ]
+}
+
+pub(super) fn camera_color_matrix_to_d50(
+    xyz_to_cam: Matrix3,
+    illuminant: ColorIlluminant,
+) -> Result<Matrix3, RawError> {
+    let white = match illuminant {
+        ColorIlluminant::D50 => DNG_PCS_D50_XYZ,
+        ColorIlluminant::D65 => D65_XYZ,
+    };
+    let mut normalized = xyz_to_cam;
+    for row in &mut normalized {
+        let response = row[0] * white[0] + row[1] * white[1] + row[2] * white[2];
+        if !response.is_finite() || response.abs() < 1e-12 {
+            return Err(RawError::RefusedFormat(
+                "RAW camera color matrix has an invalid white response".to_string(),
+            ));
+        }
+        for value in row {
+            *value /= response;
+        }
+    }
+    let mut camera_to_xyz = invert(normalized).ok_or_else(|| {
+        RawError::RefusedFormat("RAW camera color matrix is singular".to_string())
+    })?;
+    if matches!(illuminant, ColorIlluminant::D65) {
+        let adaptation = bradford_adaptation(D65_XYZ, DNG_PCS_D50_XYZ)
+            .ok_or_else(|| RawError::RefusedFormat("D65 to D50 adaptation failed".to_string()))?;
+        camera_to_xyz = multiply(adaptation, camera_to_xyz);
+    }
+    if !camera_to_xyz
+        .iter()
+        .flatten()
+        .all(|value| value.is_finite())
+        || camera_to_xyz
+            .iter()
+            .flatten()
+            .all(|value| value.abs() < 1e-12)
+    {
+        return Err(RawError::RefusedFormat(
+            "RAW camera color matrix is invalid".to_string(),
+        ));
+    }
+    Ok(camera_to_xyz)
+}
+
 /// Backend-agnostic RAW decoder trait.
-///
-/// Implementations exist for rawler (pure Rust) and optionally LibRaw.
-/// The app selects the best available backend at runtime.
 pub trait RawDecoder: Send + Sync {
     /// Check if this decoder can handle the given file.
     fn can_decode(&self, path: &Path) -> bool;
@@ -404,14 +463,58 @@ pub fn is_raw_extension(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum RawBackend {
+    #[default]
+    Auto,
+    LibRaw,
+    Rawler,
+}
+
 pub fn load_raw_file(path: &Path) -> Result<LoadedRaw, RawError> {
+    load_raw_file_with_backend(path, RawBackend::Auto)
+}
+
+pub fn load_raw_file_with_backend(path: &Path, backend: RawBackend) -> Result<LoadedRaw, RawError> {
     if !path.exists() {
         return Err(RawError::NotFound(path.display().to_string()));
     }
     if !is_raw_extension(path) {
         return Err(RawError::RefusedFormat(path.display().to_string()));
     }
-    RawlerDecoder.decode(path)
+    match backend {
+        RawBackend::Auto => decode_with_fallback(path, &LibRawDecoder, &RawlerDecoder),
+        RawBackend::LibRaw => LibRawDecoder.decode(path),
+        RawBackend::Rawler => RawlerDecoder.decode(path),
+    }
+}
+
+fn decode_with_fallback(
+    path: &Path,
+    primary: &dyn RawDecoder,
+    fallback: &dyn RawDecoder,
+) -> Result<LoadedRaw, RawError> {
+    match primary.decode(path) {
+        Ok(image) => Ok(image),
+        Err(primary_error) => fallback.decode(path).map_err(|fallback_error| {
+            let message = format!(
+                "{} failed: {primary_error}; {} fallback failed: {fallback_error}",
+                primary.name(),
+                fallback.name()
+            );
+            if matches!(
+                &primary_error,
+                RawError::UnsupportedFormat(_) | RawError::RefusedFormat(_)
+            ) && matches!(
+                &fallback_error,
+                RawError::UnsupportedFormat(_) | RawError::RefusedFormat(_)
+            ) {
+                RawError::RefusedFormat(message)
+            } else {
+                RawError::DecodeFailed(message)
+            }
+        }),
+    }
 }
 
 /// A mock decoder for testing — generates synthetic RAW data.
@@ -437,6 +540,111 @@ impl RawDecoder for MockRawDecoder {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Mutex;
+
+    struct StubDecoder {
+        name: &'static str,
+        result: Mutex<Option<Result<LoadedRaw, RawError>>>,
+        calls: Arc<Mutex<Vec<&'static str>>>,
+    }
+
+    impl StubDecoder {
+        fn new(
+            name: &'static str,
+            result: Result<LoadedRaw, RawError>,
+            calls: Arc<Mutex<Vec<&'static str>>>,
+        ) -> Self {
+            Self {
+                name,
+                result: Mutex::new(Some(result)),
+                calls,
+            }
+        }
+    }
+
+    impl RawDecoder for StubDecoder {
+        fn can_decode(&self, _path: &Path) -> bool {
+            true
+        }
+
+        fn decode(&self, _path: &Path) -> Result<LoadedRaw, RawError> {
+            self.calls.lock().unwrap().push(self.name);
+            self.result.lock().unwrap().take().unwrap()
+        }
+
+        fn name(&self) -> &'static str {
+            self.name
+        }
+    }
+
+    #[test]
+    fn automatic_backend_falls_back_in_specified_order() {
+        let calls = Arc::new(Mutex::new(Vec::new()));
+        let primary = StubDecoder::new(
+            "libraw",
+            Err(RawError::UnsupportedFormat("test".to_string())),
+            Arc::clone(&calls),
+        );
+        let fallback = StubDecoder::new(
+            "rawler",
+            Ok(LoadedRaw::synthetic(8, 8, CfaKind::BayerRggb)),
+            Arc::clone(&calls),
+        );
+        let loaded = decode_with_fallback(Path::new("test.dng"), &primary, &fallback).unwrap();
+        assert_eq!((loaded.width, loaded.height), (8, 8));
+        assert_eq!(*calls.lock().unwrap(), ["libraw", "rawler"]);
+    }
+
+    #[test]
+    fn automatic_backend_skips_fallback_after_success() {
+        let calls = Arc::new(Mutex::new(Vec::new()));
+        let primary = StubDecoder::new(
+            "libraw",
+            Ok(LoadedRaw::synthetic(8, 8, CfaKind::BayerRggb)),
+            Arc::clone(&calls),
+        );
+        let fallback = StubDecoder::new(
+            "rawler",
+            Ok(LoadedRaw::synthetic(16, 16, CfaKind::BayerRggb)),
+            Arc::clone(&calls),
+        );
+        let loaded = decode_with_fallback(Path::new("test.dng"), &primary, &fallback).unwrap();
+        assert_eq!((loaded.width, loaded.height), (8, 8));
+        assert_eq!(*calls.lock().unwrap(), ["libraw"]);
+    }
+
+    #[test]
+    fn dual_format_rejection_is_a_refused_format_with_both_diagnostics() {
+        let calls = Arc::new(Mutex::new(Vec::new()));
+        let primary = StubDecoder::new(
+            "libraw",
+            Err(RawError::UnsupportedFormat("primary detail".to_string())),
+            Arc::clone(&calls),
+        );
+        let fallback = StubDecoder::new(
+            "rawler",
+            Err(RawError::RefusedFormat("fallback detail".to_string())),
+            Arc::clone(&calls),
+        );
+        let error = decode_with_fallback(Path::new("test.dng"), &primary, &fallback).unwrap_err();
+        match error {
+            RawError::RefusedFormat(message) => {
+                assert!(message.contains("primary detail"));
+                assert!(message.contains("fallback detail"));
+            }
+            other => panic!("unexpected error: {other}"),
+        }
+    }
+
+    #[test]
+    fn public_backend_selection_decodes_a_real_dng() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/raw/gain-common.dng");
+        let libraw = load_raw_file_with_backend(&path, RawBackend::LibRaw).unwrap();
+        let rawler = load_raw_file_with_backend(&path, RawBackend::Rawler).unwrap();
+        let automatic = load_raw_file(&path).unwrap();
+        assert_eq!(&libraw.raw_pixels[..], &rawler.raw_pixels[..]);
+        assert_eq!(&automatic.raw_pixels[..], &libraw.raw_pixels[..]);
+    }
 
     #[test]
     fn test_sensor_samples() {
