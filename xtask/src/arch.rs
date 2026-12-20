@@ -106,6 +106,7 @@ const RULES: &[DependencyRule] = &[
             "thiserror",
             "rayon",
             "image",
+            "rawler",
         ],
         forbidden: &[
             "egui",
