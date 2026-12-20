@@ -7,8 +7,10 @@ use design_components::card::ThemedCard;
 use design_components::stacking::stack_progress::StackProgressRing;
 use design_components::ComponentContext;
 use design_tokens::semantic;
-use mobile_app::state::{MergeJob, MergeJobStatus};
-use mobile_core::pipeline::stack::StackKind;
+use mobile_app::state::{LibraryPhoto, MergeJob, MergeJobStatus};
+use mobile_core::pipeline::image_loader::{load_image, LoadedImage};
+use mobile_core::pipeline::raw_loader::CaptureMetadata;
+use mobile_core::pipeline::stack::{FrameExposure, StackKind};
 
 pub fn render(app: &mut MobileApp, ctx: &egui::Context) {
     let tokens = app.tokens.clone();
@@ -222,9 +224,6 @@ fn load_stack_frames(
     frame_ids: &[String],
     kind: StackKind,
 ) -> Result<Vec<mobile_core::pipeline::stack::StackFrame>, String> {
-    use mobile_core::pipeline::raw_loader::is_raw_extension;
-    use mobile_core::pipeline::stack::StackFrame;
-    use mobile_core::raster::{RasterImage, RasterSourceKind};
     use std::path::Path;
 
     let mut frames = Vec::with_capacity(frame_ids.len());
@@ -233,60 +232,189 @@ fn load_stack_frames(
             .library
             .get_photo(id)
             .ok_or_else(|| format!("Photo {id} is no longer in the library"))?;
-        let image = RasterImage::from_path(Path::new(&photo.path), 512)
+        let loaded = load_image(Path::new(&photo.path), 512)
             .map_err(|error| format!("Could not decode {}: {error}", photo.name))?;
-        let source_kind = if is_raw_extension(Path::new(&photo.path)) {
-            RasterSourceKind::Raw
-        } else {
-            image.source_kind
-        };
-        let metadata = photo.capture_metadata.as_ref();
-        let exposure = match kind {
-            StackKind::Hdr => Some(
-                exposure_from_metadata(metadata)
-                    .ok_or_else(|| format!("{} is missing valid exposure metadata", photo.name))?,
-            ),
-            StackKind::Night => exposure_from_metadata(metadata),
-            _ => None,
-        };
-        let focus_distance = match kind {
-            StackKind::Focus => metadata.and_then(|metadata| {
-                (metadata.focus_distance_m.is_finite() && metadata.focus_distance_m > 0.0)
-                    .then_some(metadata.focus_distance_m)
-            }),
-            _ => None,
-        };
-        frames.push(StackFrame {
-            id: id.clone(),
-            data: image.data,
-            width: image.width,
-            height: image.height,
-            exposure,
-            focus_distance,
-            timestamp_ms: photo.timestamp_ms,
-            source_kind,
-        });
+        frames.push(stack_frame_from_image(photo, id, kind, loaded)?);
     }
     Ok(frames)
 }
 
+fn stack_frame_from_image(
+    photo: &LibraryPhoto,
+    id: &str,
+    kind: StackKind,
+    loaded: LoadedImage,
+) -> Result<mobile_core::pipeline::stack::StackFrame, String> {
+    let image = loaded.raster;
+    let raw_metadata = loaded.capture_metadata;
+    let metadata = photo.capture_metadata.as_ref();
+    let exposure = match kind {
+        StackKind::Hdr => Some(
+            exposure_from_capture(raw_metadata.as_ref())
+                .or_else(|| exposure_from_metadata(metadata))
+                .ok_or_else(|| format!("{} is missing valid exposure metadata", photo.name))?,
+        ),
+        StackKind::Night => exposure_from_capture(raw_metadata.as_ref())
+            .or_else(|| exposure_from_metadata(metadata)),
+        _ => None,
+    };
+    let focus_distance = match kind {
+        StackKind::Focus => raw_metadata
+            .as_ref()
+            .and_then(|metadata| valid_focus_distance(metadata.focus_distance_m))
+            .or_else(|| {
+                metadata.and_then(|metadata| valid_focus_distance(metadata.focus_distance_m))
+            }),
+        _ => None,
+    };
+    let timestamp_ms = raw_metadata
+        .as_ref()
+        .map(|metadata| metadata.timestamp_ms)
+        .filter(|timestamp| *timestamp > 0)
+        .unwrap_or(photo.timestamp_ms);
+    Ok(mobile_core::pipeline::stack::StackFrame {
+        id: id.to_string(),
+        data: image.data,
+        width: image.width,
+        height: image.height,
+        exposure,
+        focus_distance,
+        timestamp_ms,
+        source_kind: image.source_kind,
+    })
+}
+
+fn exposure_from_capture(metadata: Option<&CaptureMetadata>) -> Option<FrameExposure> {
+    let metadata = metadata?;
+    build_exposure(
+        metadata.shutter_seconds,
+        metadata.iso,
+        metadata.aperture,
+        metadata.ev_compensation,
+    )
+}
+
 fn exposure_from_metadata(
     metadata: Option<&mobile_app::platform::FrameMetadata>,
-) -> Option<mobile_core::pipeline::stack::FrameExposure> {
+) -> Option<FrameExposure> {
     let metadata = metadata?;
-    if !metadata.shutter_seconds.is_finite()
-        || !metadata.iso.is_finite()
-        || !metadata.aperture.is_finite()
-        || metadata.shutter_seconds <= 0.0
-        || metadata.iso <= 0.0
-        || metadata.aperture <= 0.0
+    build_exposure(
+        metadata.shutter_seconds,
+        metadata.iso,
+        metadata.aperture,
+        metadata.ev_compensation,
+    )
+}
+
+fn build_exposure(
+    shutter_seconds: f32,
+    iso: f32,
+    aperture: f32,
+    ev_compensation: f32,
+) -> Option<FrameExposure> {
+    if !shutter_seconds.is_finite()
+        || !iso.is_finite()
+        || !aperture.is_finite()
+        || !ev_compensation.is_finite()
+        || shutter_seconds <= 0.0
+        || iso <= 0.0
+        || aperture <= 0.0
     {
         return None;
     }
-    Some(mobile_core::pipeline::stack::FrameExposure {
-        shutter_seconds: metadata.shutter_seconds,
-        iso: metadata.iso,
-        aperture: metadata.aperture,
-        ev_compensation: metadata.ev_compensation,
+    Some(FrameExposure {
+        shutter_seconds,
+        iso,
+        aperture,
+        ev_compensation,
     })
+}
+
+fn valid_focus_distance(distance: f32) -> Option<f32> {
+    (distance.is_finite() && distance > 0.0).then_some(distance)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mobile_app::platform::FrameMetadata;
+    use mobile_app::state::AppState;
+    use mobile_core::raster::{RasterImage, RasterSourceKind};
+    use std::path::PathBuf;
+
+    fn raw_photo() -> LibraryPhoto {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../mobile-core/tests/fixtures/raw/gain-common.dng");
+        LibraryPhoto {
+            id: "raw".to_string(),
+            name: "gain-common.dng".to_string(),
+            path: path.display().to_string(),
+            width: 64,
+            height: 64,
+            format: "dng".to_string(),
+            size_bytes: 0,
+            timestamp_ms: 123,
+            has_edits: false,
+            stack_kind: None,
+            rating: 0,
+            favorite: false,
+            color_label: None,
+            capture_metadata: Some(FrameMetadata {
+                shutter_seconds: 1.0 / 30.0,
+                iso: 100.0,
+                aperture: 4.0,
+                focus_distance_m: 9.0,
+                timestamp_ms: 123,
+                ..FrameMetadata::default()
+            }),
+        }
+    }
+
+    #[test]
+    fn merge_loads_real_raw_pixels_and_uses_library_metadata_fallback() {
+        let mut state = AppState::new();
+        state.library.add_photo(raw_photo());
+        let frames = load_stack_frames(&state, &["raw".to_string()], StackKind::Night).unwrap();
+        assert_eq!(frames.len(), 1);
+        let frame = &frames[0];
+        assert_eq!(frame.source_kind, RasterSourceKind::Raw);
+        assert_eq!((frame.width, frame.height), (64, 64));
+        assert_eq!(frame.data.len(), 64 * 64 * 3);
+        assert_eq!(frame.timestamp_ms, 123);
+        let exposure = frame.exposure.unwrap();
+        assert_eq!(exposure.shutter_seconds, 1.0 / 30.0);
+        assert_eq!(exposure.iso, 100.0);
+        assert_eq!(exposure.aperture, 4.0);
+    }
+
+    #[test]
+    fn decoded_raw_metadata_takes_precedence_for_merge_frames() {
+        let loaded = LoadedImage {
+            raster: RasterImage::new(1, 1, vec![0.1, 0.2, 0.3])
+                .unwrap()
+                .with_source_kind(RasterSourceKind::Raw),
+            capture_metadata: Some(CaptureMetadata {
+                shutter_seconds: 1.0 / 500.0,
+                iso: 800.0,
+                aperture: 2.8,
+                focus_distance_m: 1.25,
+                ev_compensation: -0.5,
+                timestamp_ms: 999,
+                ..CaptureMetadata::default()
+            }),
+        };
+        let photo = raw_photo();
+        let night =
+            stack_frame_from_image(&photo, "raw", StackKind::Night, loaded.clone()).unwrap();
+        let exposure = night.exposure.unwrap();
+        assert_eq!(exposure.shutter_seconds, 1.0 / 500.0);
+        assert_eq!(exposure.iso, 800.0);
+        assert_eq!(exposure.aperture, 2.8);
+        assert_eq!(exposure.ev_compensation, -0.5);
+        assert_eq!(night.timestamp_ms, 999);
+
+        let focus = stack_frame_from_image(&photo, "raw", StackKind::Focus, loaded).unwrap();
+        assert_eq!(focus.focus_distance, Some(1.25));
+        assert_eq!(focus.timestamp_ms, 999);
+    }
 }

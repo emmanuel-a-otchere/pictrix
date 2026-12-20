@@ -7,6 +7,15 @@ use crate::matrix::{multiply, transform, Matrix3};
 
 /// CIE D65 white (x = 0.3127, y = 0.3290) normalized to Y = 1.
 pub const D65_XYZ: [f32; 3] = [0.950_455_9, 1.0, 1.089_057_8];
+pub const XYZ_D65_TO_LINEAR_SRGB: Matrix3 = [
+    [3.240_97, -1.537_383, -0.498_611],
+    [-0.969_244, 1.875_968, 0.041_555],
+    [0.055_63, -0.203_977, 1.056_972],
+];
+
+pub fn xyz_d65_to_linear_srgb(xyz: [f32; 3]) -> [f32; 3] {
+    transform(XYZ_D65_TO_LINEAR_SRGB, xyz)
+}
 
 /// D50 white (x = 0.3457, y = 0.3585) used by the DNG SDK as its profile
 /// connection space; DNG forward matrices map camera neutral to this value.
@@ -187,6 +196,14 @@ mod tests {
         let back = oklab_to_linear_srgb(lab);
         for i in 0..3 {
             assert!((back[i] - rgb[i]).abs() < 1e-4, "channel {} mismatch", i);
+        }
+    }
+
+    #[test]
+    fn test_xyz_d65_white_maps_to_srgb_white() {
+        let rgb = xyz_d65_to_linear_srgb(D65_XYZ);
+        for value in rgb {
+            assert!((value - 1.0).abs() < 0.0001);
         }
     }
 

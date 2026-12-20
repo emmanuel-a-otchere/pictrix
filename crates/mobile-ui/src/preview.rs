@@ -3,6 +3,7 @@ use mobile_app::state::LibraryPhoto;
 use mobile_core::pipeline::basicadj::ExposureParams;
 use mobile_core::pipeline::develop::develop_image;
 use mobile_core::pipeline::geometry::GeometryTransform;
+use mobile_core::pipeline::image_loader::load_image;
 use mobile_core::raster::RasterImage;
 use std::collections::HashMap;
 use std::path::Path;
@@ -24,8 +25,9 @@ struct CacheEntry {
 
 impl CacheEntry {
     fn new(photo: &LibraryPhoto) -> Self {
-        let source =
-            RasterImage::from_path(Path::new(&photo.path), 2048).map_err(|error| error.to_string());
+        let source = load_image(Path::new(&photo.path), 2048)
+            .map(|loaded| loaded.raster)
+            .map_err(|error| error.to_string());
         Self {
             path: photo.path.clone(),
             source,
@@ -116,6 +118,44 @@ fn histogram(bytes: &[u8]) -> HistogramData {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mobile_core::raster::RasterSourceKind;
+    use std::path::PathBuf;
+
+    fn raw_photo() -> LibraryPhoto {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../mobile-core/tests/fixtures/raw/gain-common.dng");
+        LibraryPhoto {
+            id: "raw".to_string(),
+            name: "gain-common.dng".to_string(),
+            path: path.display().to_string(),
+            width: 64,
+            height: 64,
+            format: "dng".to_string(),
+            size_bytes: 0,
+            timestamp_ms: 0,
+            has_edits: false,
+            stack_kind: None,
+            rating: 0,
+            favorite: false,
+            color_label: None,
+            capture_metadata: None,
+        }
+    }
+
+    #[test]
+    fn develop_source_loads_a_real_raw_file() {
+        let entry = CacheEntry::new(&raw_photo());
+        let source = entry.source.unwrap();
+        assert_eq!(source.source_kind, RasterSourceKind::Raw);
+        let developed = develop_image(
+            &source,
+            &ExposureParams::neutral(),
+            &GeometryTransform::identity(),
+            32,
+        )
+        .unwrap();
+        assert_eq!((developed.width, developed.height), (32, 32));
+    }
 
     #[test]
     fn histogram_uses_all_channels() {

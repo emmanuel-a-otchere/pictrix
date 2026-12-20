@@ -7,6 +7,7 @@ pub mod alignment;
 pub mod basicadj;
 pub mod develop;
 pub mod geometry;
+pub mod image_loader;
 pub mod noise;
 pub(crate) mod panorama;
 pub(crate) mod pyramid;
@@ -20,10 +21,11 @@ pub use basicadj::{
     MAX_POINT_CURVE_POINTS, MAX_TEMPERATURE_KELVIN, MIN_TEMPERATURE_KELVIN,
 };
 pub use geometry::{apply_geometry, CropRect, Flip, GeometryTransform, Rotation};
+pub use image_loader::{load_image, ImageLoadError, LoadedImage};
 pub use noise::{apply_noise_reduction, DenoiseQuality, NoiseProfile, NoiseReductionParams};
 pub use raw_loader::{
-    is_raw_extension, CaptureMetadata, CfaKind, LoadedRaw, MockRawDecoder, RawDecoder, RawError,
-    SensorSamples,
+    is_raw_extension, load_raw_file, CaptureMetadata, CfaKind, LoadedRaw, MockRawDecoder,
+    RawDecoder, RawError, RawlerDecoder, SensorSamples,
 };
 pub use sigmoid::SigmoidParams;
 pub use stack::{StackInput, StackKind, StackOperation, StackOutput, StackProgress};

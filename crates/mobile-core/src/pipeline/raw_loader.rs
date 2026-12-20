@@ -4,9 +4,14 @@
 //! Defines a backend-agnostic `RawDecoder` trait with a unified `LoadedRaw`
 //! output type. Backends (rawler, LibRaw) implement the trait.
 //!
-//! The `rawler` backend is available behind the `rawler-backend` feature flag.
-//! LibRaw support can be added as a separate backend implementation.
+//! The Rawler backend is available by default. LibRaw support remains a separate backend implementation.
 
+mod rawler_loader;
+pub use rawler_loader::RawlerDecoder;
+
+use crate::color_math::{bradford_adaptation, xyz_d65_to_linear_srgb, D65_XYZ, DNG_PCS_D50_XYZ};
+use crate::matrix::{transform, IDENTITY3};
+use crate::raster::{RasterError, RasterImage, RasterSourceKind};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::sync::Arc;
@@ -66,6 +71,7 @@ pub enum CfaKind {
     Foveon,
     /// Linear RGB (already demosaiced, e.g., DNG linear).
     LinearRgb,
+    Monochrome,
 }
 
 impl CfaKind {
@@ -74,7 +80,7 @@ impl CfaKind {
         match self {
             CfaKind::BayerRggb | CfaKind::BayerBggr | CfaKind::BayerGrbg | CfaKind::BayerGbrg => 2,
             CfaKind::XTrans => 6,
-            CfaKind::Foveon | CfaKind::LinearRgb => 1,
+            CfaKind::Foveon | CfaKind::LinearRgb | CfaKind::Monochrome => 1,
         }
     }
 
@@ -122,6 +128,30 @@ impl CfaKind {
                 XTRANS[y % 6][x % 6]
             }
             CfaKind::Foveon | CfaKind::LinearRgb => 0,
+            CfaKind::Monochrome => 1,
+        }
+    }
+
+    pub fn channel_at(&self, x: usize, y: usize) -> usize {
+        match self {
+            CfaKind::BayerRggb | CfaKind::BayerBggr | CfaKind::BayerGrbg | CfaKind::BayerGbrg => {
+                match self.color_at(x, y) {
+                    0 => 0,
+                    2 => 2,
+                    _ => {
+                        let red_y = (0..2)
+                            .find(|&row| (0..2).any(|column| self.color_at(column, row) == 0))
+                            .unwrap_or(0);
+                        if y % 2 == red_y {
+                            1
+                        } else {
+                            3
+                        }
+                    }
+                }
+            }
+            CfaKind::XTrans => self.color_at(x, y),
+            CfaKind::Foveon | CfaKind::LinearRgb | CfaKind::Monochrome => 0,
         }
     }
 }
@@ -184,7 +214,7 @@ pub struct LoadedRaw {
     pub black_levels: [f32; 4],
     /// White level (saturation point).
     pub white_level: u32,
-    /// Camera-to-XYZ color matrix (3x3, row-major).
+    /// Camera-to-XYZ D50 color matrix (3x3, row-major).
     pub color_matrix: [[f32; 3]; 3],
     /// Bits per pixel in the original encoding.
     pub bits_per_pixel: u8,
@@ -223,83 +253,105 @@ impl LoadedRaw {
         }
     }
 
-    /// Convert raw sensor samples to normalized linear RGB floats.
-    /// Returns a Vec of f32 with 3 channels per pixel (demosaiced via bilinear).
+    /// Convert raw sensor samples to demosaiced linear-sRGB floats.
     pub fn to_linear_rgb(&self) -> Vec<f32> {
-        let pixel_count = (self.width * self.height) as usize;
+        let width = self.width as usize;
+        let height = self.height as usize;
+        let pixel_count = width * height;
+        if self.raw_pixels.len() != pixel_count {
+            return Vec::new();
+        }
         let mut rgb = vec![0.0f32; pixel_count * 3];
-        let w = self.width as usize;
-        let h = self.height as usize;
-
-        let white = self.white_level as f32;
-
-        match self.cfa_kind {
-            CfaKind::LinearRgb | CfaKind::Foveon => {
-                // Already full-color: direct conversion
-                for i in 0..pixel_count {
-                    let v = (self.raw_pixels[i] as f32 - self.black_levels[0]) / white;
-                    rgb[i * 3] = v;
-                    rgb[i * 3 + 1] = v;
-                    rgb[i * 3 + 2] = v;
-                }
+        if matches!(
+            self.cfa_kind,
+            CfaKind::LinearRgb | CfaKind::Foveon | CfaKind::Monochrome
+        ) {
+            for (index, pixel) in rgb.chunks_exact_mut(3).enumerate() {
+                let value = self.normalized_sample(index, index % width, index / width);
+                pixel.copy_from_slice(&[value, value, value]);
             }
-            _ => {
-                // Bilinear demosaic for Bayer/X-Trans
-                for y in 0..h {
-                    for x in 0..w {
-                        let idx = y * w + x;
-                        let raw = (self.raw_pixels[idx] as f32 - self.black_levels[0]) / white;
-                        let color = self.cfa_kind.color_at(x, y);
+            return rgb;
+        }
 
-                        // Simple bilinear: spread each photosite value to its color
-                        // channel and interpolate missing channels from neighbors
-                        for (dx, dy) in [(0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)] {
+        let radius: i32 = if self.cfa_kind.period() == 2 { 1 } else { 2 };
+        for y in 0..height {
+            for x in 0..width {
+                let index = y * width + x;
+                for channel in 0..3 {
+                    let mut sum = 0.0;
+                    let mut weight_sum = 0.0;
+                    for dy in -radius..=radius {
+                        for dx in -radius..=radius {
                             let nx = x as i32 + dx;
                             let ny = y as i32 + dy;
-                            if nx >= 0 && ny >= 0 && (nx as usize) < w && (ny as usize) < h {
-                                let nidx = ny as usize * w + nx as usize;
-                                let ncolor = self.cfa_kind.color_at(nx as usize, ny as usize);
-                                let nraw = (self.raw_pixels[nidx] as f32
-                                    - self.black_levels[ncolor.min(3)])
-                                    / white;
-                                let weight = if dx == 0 && dy == 0 { 2.0 } else { 1.0 };
-                                rgb[idx * 3 + ncolor] += nraw * weight;
+                            if nx < 0
+                                || ny < 0
+                                || nx >= width as i32
+                                || ny >= height as i32
+                                || self.cfa_kind.color_at(nx as usize, ny as usize) != channel
+                            {
+                                continue;
                             }
+                            let distance = (dx * dx + dy * dy) as f32;
+                            let weight = if distance == 0.0 { 1.0 } else { 1.0 / distance };
+                            sum += self.normalized_sample(
+                                ny as usize * width + nx as usize,
+                                nx as usize,
+                                ny as usize,
+                            ) * weight;
+                            weight_sum += weight;
                         }
-
-                        // Normalize by accumulated weight
-                        for c in 0..3 {
-                            let count = self.count_color_neighbors(x, y, c, w, h);
-                            if count > 0.0 {
-                                rgb[idx * 3 + c] /= count;
-                            }
-                        }
-
-                        // Ensure the photosite's own color is accurate
-                        rgb[idx * 3 + color] = raw;
+                    }
+                    if weight_sum > 0.0 {
+                        rgb[index * 3 + channel] = sum / weight_sum;
                     }
                 }
+                let own_color = self.cfa_kind.color_at(x, y);
+                rgb[index * 3 + own_color] = self.normalized_sample(index, x, y);
             }
         }
 
+        let adaptation = bradford_adaptation(DNG_PCS_D50_XYZ, D65_XYZ).unwrap_or(IDENTITY3);
+        let green = if self.wb_coeffs[1].is_finite()
+            && self.wb_coeffs[3].is_finite()
+            && self.wb_coeffs[1] > 0.0
+            && self.wb_coeffs[3] > 0.0
+        {
+            (self.wb_coeffs[1] + self.wb_coeffs[3]) * 0.5
+        } else {
+            1.0
+        };
+        for pixel in rgb.chunks_exact_mut(3) {
+            let balanced = [
+                pixel[0] * self.wb_coeffs[0],
+                pixel[1] * green,
+                pixel[2] * self.wb_coeffs[2],
+            ];
+            let xyz = transform(self.color_matrix, balanced);
+            let d65 = transform(adaptation, xyz);
+            let converted = xyz_d65_to_linear_srgb(d65);
+            for (target, value) in pixel.iter_mut().zip(converted) {
+                *target = if value.is_finite() {
+                    value.max(0.0)
+                } else {
+                    0.0
+                };
+            }
+        }
         rgb
     }
 
-    fn count_color_neighbors(&self, x: usize, y: usize, color: usize, w: usize, h: usize) -> f32 {
-        let mut count = 0.0f32;
-        for (dx, dy) in [(0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)] {
-            let nx = x as i32 + dx;
-            let ny = y as i32 + dy;
-            if nx >= 0
-                && ny >= 0
-                && (nx as usize) < w
-                && (ny as usize) < h
-                && self.cfa_kind.color_at(nx as usize, ny as usize) == color
-            {
-                count += if dx == 0 && dy == 0 { 2.0 } else { 1.0 };
-            }
-        }
-        count
+    fn normalized_sample(&self, index: usize, x: usize, y: usize) -> f32 {
+        let channel = self.cfa_kind.channel_at(x, y);
+        let black = self.black_levels[channel];
+        let scale = (self.white_level as f32 - black).max(1e-6);
+        (self.raw_pixels[index] as f32 - black).max(0.0) / scale
+    }
+
+    pub fn to_raster_image(&self, max_dimension: u32) -> Result<RasterImage, RawError> {
+        let image = RasterImage::new(self.width, self.height, self.to_linear_rgb())?
+            .with_source_kind(RasterSourceKind::Raw);
+        Ok(image.resized(max_dimension))
     }
 }
 
@@ -314,6 +366,9 @@ pub enum RawError {
 
     #[error("Decode failed: {0}")]
     DecodeFailed(String),
+
+    #[error("Image conversion failed: {0}")]
+    Image(#[from] RasterError),
 
     #[error("IO error: {0}")]
     Io(#[from] std::io::Error),
@@ -347,6 +402,16 @@ pub fn is_raw_extension(path: &Path) -> bool {
         .and_then(|e| e.to_str())
         .map(|e| RAW_EXTENSIONS.contains(&e.to_lowercase().as_str()))
         .unwrap_or(false)
+}
+
+pub fn load_raw_file(path: &Path) -> Result<LoadedRaw, RawError> {
+    if !path.exists() {
+        return Err(RawError::NotFound(path.display().to_string()));
+    }
+    if !is_raw_extension(path) {
+        return Err(RawError::RefusedFormat(path.display().to_string()));
+    }
+    RawlerDecoder.decode(path)
 }
 
 /// A mock decoder for testing — generates synthetic RAW data.
