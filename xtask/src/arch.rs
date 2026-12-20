@@ -107,6 +107,8 @@ const RULES: &[DependencyRule] = &[
             "rayon",
             "image",
             "rawler",
+            "cc",
+            "pkg-config",
         ],
         forbidden: &[
             "egui",

@@ -24,8 +24,9 @@ pub use geometry::{apply_geometry, CropRect, Flip, GeometryTransform, Rotation};
 pub use image_loader::{load_image, ImageLoadError, LoadedImage};
 pub use noise::{apply_noise_reduction, DenoiseQuality, NoiseProfile, NoiseReductionParams};
 pub use raw_loader::{
-    is_raw_extension, load_raw_file, CaptureMetadata, CfaKind, LoadedRaw, MockRawDecoder,
-    RawDecoder, RawError, RawlerDecoder, SensorSamples,
+    is_raw_extension, load_raw_file, load_raw_file_with_backend, CaptureMetadata, CfaKind,
+    LibRawDecoder, LoadedRaw, MockRawDecoder, RawBackend, RawDecoder, RawError, RawlerDecoder,
+    SensorSamples,
 };
 pub use sigmoid::SigmoidParams;
 pub use stack::{StackInput, StackKind, StackOperation, StackOutput, StackProgress};

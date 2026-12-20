@@ -45,6 +45,30 @@ Pictrix/
 
 ## Building
 
+RAW decoding requires a C compiler, `pkg-config`, and the LibRaw development
+files. On Debian or Ubuntu:
+
+```sh
+sudo apt-get update
+sudo apt-get install build-essential pkg-config libraw-dev
+```
+
+For a non-system or cross-compiled LibRaw, set `PICTRIX_LIBRAW_ROOT` to a
+prefix containing `include/libraw/libraw.h` (or `include/libraw.h`) and set
+`PICTRIX_LIBRAW_LIB_DIR` to its library directory. For example, a staged Linux
+shared-library build can use:
+
+```sh
+export PICTRIX_LIBRAW_ROOT="$PWD/target/native-root/usr"
+export PICTRIX_LIBRAW_LIB_DIR="$PICTRIX_LIBRAW_ROOT/lib/x86_64-linux-gnu"
+export LD_LIBRARY_PATH="$PICTRIX_LIBRAW_LIB_DIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+```
+
+`PICTRIX_LIBRAW_LINK_LIB`, `PICTRIX_LIBRAW_LINK_KIND`, and
+`PICTRIX_LIBRAW_CXX_LIB` can override the inferred library name, linkage, and
+C++ runtime. Without a staged root, the build script discovers LibRaw through
+`pkg-config`.
+
 ```sh
 # Build all crates
 cargo build --workspace
