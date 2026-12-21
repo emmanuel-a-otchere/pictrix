@@ -18,7 +18,7 @@ jobs:
       - name: Install native dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install --yes libraw-dev pkg-config
+          sudo apt-get install --yes libraw-dev liblensfun-dev liblensfun-data-v1 pkg-config
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -38,7 +38,7 @@ jobs:
       - name: Install native dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install --yes libraw-dev pkg-config
+          sudo apt-get install --yes libraw-dev liblensfun-dev liblensfun-data-v1 pkg-config
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Test
@@ -52,7 +52,7 @@ jobs:
       - name: Install native dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install --yes libraw-dev pkg-config
+          sudo apt-get install --yes libraw-dev liblensfun-dev liblensfun-data-v1 pkg-config
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Arch Check
