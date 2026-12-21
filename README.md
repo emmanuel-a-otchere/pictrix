@@ -50,7 +50,7 @@ the LibRaw and Lensfun development files. On Debian or Ubuntu:
 
 ```sh
 sudo apt-get update
-sudo apt-get install build-essential pkg-config libraw-dev liblensfun-dev liblensfun-data-v1
+sudo apt-get install build-essential pkg-config libraw-dev liblensfun-dev liblensfun-data-v1 libglib2.0-dev
 ```
 
 For non-system or cross-compiled libraries, set `PICTRIX_LIBRAW_ROOT` and
