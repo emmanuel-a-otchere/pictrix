@@ -35,7 +35,7 @@
 - [ ] 4.1 Set up `mobile-core` crate with module structure mirroring CalibRaw and verify it compiles independently
 - [x] 4.2 Integrate LibRaw and Rawler for RAW decoding and verify a test RAW file loads correctly
 - [x] 4.3 Integrate Lensfun for lens correction and verify a test lens profile is found
-- [ ] 4.4 Port color math modules (color_math, matrix, sigmoid, basicadj) and verify color transformations produce expected output
+- [x] 4.4 Port color math modules (color_math, matrix, sigmoid, basicadj) and verify color transformations produce expected output
 - [ ] 4.5 Port sidecar system with migration support and verify sidecars save/load correctly
 - [ ] 4.6 Port alignment module (homography registration) and verify alignment of test image pairs
 
