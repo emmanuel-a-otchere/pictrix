@@ -1,95 +1,228 @@
-//! Sigmoid tone mapping.
-//!
-//! Ported (simplified) from CalibRaw's `pipeline/sigmoid.rs`.
-//! Maps scene-linear HDR values to display-referred [0, 1] range
-//! using a configurable sigmoid curve.
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Adapted from darktable 5.6.0 sigmoid.
+// Copyright (C) 2020-2026 darktable developers.
+// Copyright (C) 2026 CalibRaw contributors (Rust adaptation).
 
-use serde::{Deserialize, Serialize};
+pub const MIDDLE_GREY: f32 = 0.1845;
+const CONTRAST_SLOPE_CALIBRATION: f32 = 0.9939394;
 
-/// Sigmoid tone mapping parameters.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct SigmoidParams {
-    /// Middle grey point (scene-linear value that maps to 0.5 output).
-    pub middle_grey: f32,
-    /// Contrast/slope of the sigmoid.
-    pub contrast: f32,
-    /// Highlight rolloff softness (0.0 = hard clip, 1.0 = very soft).
-    pub highlight_rolloff: f32,
-    /// Shadow lift (0.0 = crushed, 1.0 = lifted).
-    pub shadow_lift: f32,
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+pub enum SigmoidColorProcessing {
+    #[default]
+    PerChannel,
+    RgbRatio,
 }
 
-impl SigmoidParams {
-    /// Default parameters tuned for mobile display.
-    pub const fn default_mobile() -> Self {
-        Self {
-            middle_grey: 0.18,
-            contrast: 1.0,
-            highlight_rolloff: 0.3,
-            shadow_lift: 0.0,
+impl SigmoidColorProcessing {
+    pub const fn shader_value(self) -> f32 {
+        match self {
+            Self::PerChannel => 0.0,
+            Self::RgbRatio => 1.0,
         }
     }
 
-    /// Neutral/linear passthrough (minimal tone mapping).
-    pub const fn neutral() -> Self {
-        Self {
-            middle_grey: 0.18,
-            contrast: 0.0,
-            highlight_rolloff: 0.0,
-            shadow_lift: 0.0,
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::PerChannel => "Per channel",
+            Self::RgbRatio => "RGB ratio",
         }
     }
+}
 
-    pub fn sanitize(&mut self) {
-        self.middle_grey = self.middle_grey.clamp(0.01, 1.0);
-        self.contrast = self.contrast.clamp(0.0, 3.0);
-        self.highlight_rolloff = self.highlight_rolloff.clamp(0.0, 1.0);
-        self.shadow_lift = self.shadow_lift.clamp(0.0, 1.0);
-    }
-
-    /// Apply the sigmoid curve to a single scene-linear value.
-    pub fn apply(&self, scene_linear: f32) -> f32 {
-        let x = scene_linear.max(0.0);
-
-        // Normalize around middle grey
-        let normalized = x / self.middle_grey;
-
-        // Sigmoid: 1 / (1 + exp(-contrast * (x - 1)))
-        // Shifted so that middle_grey maps to ~0.5
-        let contrast = self.contrast.max(0.01);
-        let sigmoid = 1.0 / (1.0 + (-contrast * (normalized - 1.0)).exp());
-
-        // Blend with linear based on contrast (0 = linear, higher = more sigmoid)
-        let linear_part = (normalized * 0.5).min(1.0);
-        let blend = (contrast / 3.0).min(1.0);
-        let mut result = linear_part * (1.0 - blend) + sigmoid * blend;
-
-        // Highlight rolloff: soft compression above 0.8
-        if result > 0.8 && self.highlight_rolloff > 0.0 {
-            let over = result - 0.8;
-            let compressed = over * (1.0 - self.highlight_rolloff * over * 2.0);
-            result = 0.8 + compressed.max(0.0);
-        }
-
-        // Shadow lift
-        if self.shadow_lift > 0.0 && result < 0.2 {
-            result += self.shadow_lift * (0.2 - result) * 0.5;
-        }
-
-        result.clamp(0.0, 1.0)
-    }
-
-    /// Apply to an RGB image in place.
-    pub fn apply_to_image(&self, data: &mut [f32]) {
-        for value in data.iter_mut() {
-            *value = self.apply(*value);
-        }
-    }
+#[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+pub struct SigmoidParams {
+    pub contrast: f32,
+    pub skew: f32,
+    pub display_white_target: f32,
+    pub display_black_target: f32,
+    pub color_processing: SigmoidColorProcessing,
+    pub hue_preservation: f32,
 }
 
 impl Default for SigmoidParams {
     fn default() -> Self {
-        Self::default_mobile()
+        Self {
+            contrast: 1.5,
+            skew: 0.0,
+            display_white_target: 100.0,
+            display_black_target: 0.0152,
+            color_processing: SigmoidColorProcessing::PerChannel,
+            hue_preservation: 100.0,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SigmoidCoefficients {
+    pub white_target: f32,
+    pub black_target: f32,
+    pub paper_exposure: f32,
+    pub film_fog: f32,
+    pub film_power: f32,
+    pub paper_power: f32,
+    pub hue_preservation: f32,
+    pub color_processing: f32,
+}
+
+impl SigmoidCoefficients {
+    pub fn apply(&self, value: f32) -> f32 {
+        generalized_loglogistic_sigmoid(
+            value,
+            self.white_target,
+            self.paper_exposure,
+            self.film_fog,
+            self.film_power,
+            self.paper_power,
+        )
+    }
+}
+
+fn generalized_loglogistic_sigmoid(
+    value: f32,
+    magnitude: f32,
+    log2_paper_exposure: f32,
+    film_fog: f32,
+    film_power: f32,
+    paper_power: f32,
+) -> f32 {
+    let clamped_value = value.max(0.0);
+    let film_base = film_fog + clamped_value;
+    let log2_film_response = if film_base > 0.0 {
+        film_power * film_base.log2()
+    } else {
+        f32::NEG_INFINITY
+    };
+    let log2_ratio = log2_film_response - log2_paper_exposure;
+    let ratio = if log2_ratio >= 0.0 {
+        1.0 / (1.0 + (-log2_ratio).exp2())
+    } else {
+        let scaled = log2_ratio.exp2();
+        scaled / (1.0 + scaled)
+    };
+    let paper_response = magnitude * ratio.powf(paper_power);
+    if paper_response.is_finite() {
+        paper_response
+    } else if magnitude.is_finite() {
+        magnitude.max(0.0)
+    } else {
+        1.0
+    }
+}
+
+const DEFAULT_SIGMOID_COEFFICIENTS: SigmoidCoefficients = SigmoidCoefficients {
+    white_target: 1.0,
+    black_target: 0.000_152,
+    paper_exposure: -1.475_152_1,
+    film_fog: 0.001_384_322_1,
+    film_power: 1.4909091,
+    paper_power: 1.0,
+    hue_preservation: 1.0,
+    color_processing: 0.0,
+};
+
+fn finite_or(value: f32, fallback: f32) -> f32 {
+    if value.is_finite() {
+        value
+    } else {
+        fallback
+    }
+}
+
+fn coefficients_are_valid(coefficients: SigmoidCoefficients) -> bool {
+    let values = [
+        coefficients.white_target,
+        coefficients.black_target,
+        coefficients.paper_exposure,
+        coefficients.film_fog,
+        coefficients.film_power,
+        coefficients.paper_power,
+        coefficients.hue_preservation,
+        coefficients.color_processing,
+    ];
+    if !values.into_iter().all(f32::is_finite)
+        || coefficients.white_target <= 0.0
+        || coefficients.black_target < 0.0
+        || coefficients.black_target >= coefficients.white_target
+        || coefficients.film_fog < 0.0
+        || coefficients.film_power <= 0.0
+        || coefficients.paper_power <= 0.0
+    {
+        return false;
+    }
+
+    let curve = |x| {
+        generalized_loglogistic_sigmoid(
+            x,
+            coefficients.white_target,
+            coefficients.paper_exposure,
+            coefficients.film_fog,
+            coefficients.film_power,
+            coefficients.paper_power,
+        )
+    };
+    let black = curve(0.0);
+    let grey = curve(MIDDLE_GREY);
+    let bright = curve(1.0e6);
+    black.is_finite()
+        && grey.is_finite()
+        && bright.is_finite()
+        && black <= grey
+        && grey <= bright
+        && (grey - MIDDLE_GREY).abs() <= 5e-3
+}
+
+pub fn coefficients(params: SigmoidParams) -> SigmoidCoefficients {
+    let defaults = SigmoidParams::default();
+    let contrast = finite_or(params.contrast, defaults.contrast).clamp(0.1, 10.0);
+    let skew = finite_or(params.skew, defaults.skew).clamp(-1.0, 1.0);
+    let display_white_target =
+        finite_or(params.display_white_target, defaults.display_white_target).clamp(20.0, 1600.0);
+    let display_black_target =
+        finite_or(params.display_black_target, defaults.display_black_target).clamp(0.0, 15.0);
+    let hue_preservation =
+        (0.01 * finite_or(params.hue_preservation, defaults.hue_preservation)).clamp(0.0, 1.0);
+    let color_processing = params.color_processing.shader_value();
+
+    let ref_slope = contrast * CONTRAST_SLOPE_CALIBRATION * (1.0 - MIDDLE_GREY);
+
+    let paper_power = 5.0f32.powf(-skew);
+    let temp_white_target = 0.01 * display_white_target;
+    let temp_white_grey_relation = (temp_white_target / MIDDLE_GREY).powf(1.0 / paper_power) - 1.0;
+    let temp_ratio = 1.0 / (1.0 + temp_white_grey_relation);
+    let temp_slope = paper_power * (1.0 - temp_ratio);
+
+    let film_power = ref_slope / temp_slope;
+    let white_target = 0.01 * display_white_target;
+    let black_target = 0.01 * display_black_target;
+    let white_grey_relation = (white_target / MIDDLE_GREY).powf(1.0 / paper_power) - 1.0;
+    let white_black_relation = if black_target == 0.0 {
+        f32::INFINITY
+    } else {
+        (black_target / white_target).powf(-1.0 / paper_power) - 1.0
+    };
+    let film_fog = MIDDLE_GREY * white_grey_relation.powf(1.0 / film_power)
+        / (white_black_relation.powf(1.0 / film_power)
+            - white_grey_relation.powf(1.0 / film_power));
+    let paper_exposure = film_power * (film_fog + MIDDLE_GREY).log2() + white_grey_relation.log2();
+
+    let candidate = SigmoidCoefficients {
+        white_target,
+        black_target,
+        paper_exposure,
+        film_fog,
+        film_power,
+        paper_power,
+        hue_preservation,
+        color_processing,
+    };
+    if coefficients_are_valid(candidate) {
+        candidate
+    } else {
+        SigmoidCoefficients {
+            hue_preservation,
+            color_processing,
+            ..DEFAULT_SIGMOID_COEFFICIENTS
+        }
     }
 }
 
@@ -97,83 +230,182 @@ impl Default for SigmoidParams {
 mod tests {
     use super::*;
 
-    #[test]
-    fn test_sigmoid_default() {
-        let params = SigmoidParams::default_mobile();
-        assert_eq!(params.middle_grey, 0.18);
-        assert_eq!(params.contrast, 1.0);
+    fn assert_close(actual: f32, expected: f32) {
+        assert!(
+            (actual - expected).abs() <= 2e-6,
+            "{actual:.9} differs from reference {expected:.9}"
+        );
     }
 
-    #[test]
-    fn test_sigmoid_middle_grey() {
-        let params = SigmoidParams::default_mobile();
-        let result = params.apply(0.18);
-        // Middle grey should map to approximately 0.5
-        assert!((result - 0.5).abs() < 0.15, "got {}", result);
+    fn assert_coefficients_close(actual: SigmoidCoefficients, expected: [f32; 8]) {
+        let actual = [
+            actual.white_target,
+            actual.black_target,
+            actual.paper_exposure,
+            actual.film_fog,
+            actual.film_power,
+            actual.paper_power,
+            actual.hue_preservation,
+            actual.color_processing,
+        ];
+        for (actual, expected) in actual.into_iter().zip(expected) {
+            assert_close(actual, expected);
+        }
     }
 
-    #[test]
-    fn test_sigmoid_black() {
-        let params = SigmoidParams::default_mobile();
-        let result = params.apply(0.0);
-        assert!((0.0..0.1).contains(&result));
-    }
-
-    #[test]
-    fn test_sigmoid_white() {
-        let params = SigmoidParams::default_mobile();
-        let result = params.apply(10.0);
-        assert!(result <= 1.0);
-        assert!(result > 0.9);
-    }
-
-    #[test]
-    fn test_sigmoid_monotonic() {
-        let params = SigmoidParams::default_mobile();
-        let mut prev = 0.0f32;
-        for i in 0..100 {
-            let x = i as f32 / 50.0;
-            let y = params.apply(x);
-            assert!(y >= prev, "not monotonic at x={}: {} < {}", x, y, prev);
-            prev = y;
+    fn assert_curve_matches_reference(params: SigmoidParams, expected: [f32; 8]) {
+        let curve = coefficients(params);
+        let inputs = [0.0, 0.001, 0.18, MIDDLE_GREY, 0.5, 1.0, 10.0, 1.0e6];
+        for (input, expected) in inputs.into_iter().zip(expected) {
+            assert_close(curve.apply(input), expected);
         }
     }
 
     #[test]
-    fn test_sigmoid_sanitize() {
-        let mut params = SigmoidParams {
-            middle_grey: 0.0,
-            contrast: 10.0,
-            highlight_rolloff: 2.0,
-            shadow_lift: -1.0,
+    fn default_parameters_match_calibraw() {
+        let params = SigmoidParams::default();
+        assert_eq!(params.contrast, 1.5);
+        assert_eq!(params.skew, 0.0);
+        assert_eq!(params.display_white_target, 100.0);
+        assert_eq!(params.display_black_target, 0.0152);
+        assert_eq!(params.color_processing, SigmoidColorProcessing::PerChannel);
+        assert_eq!(params.hue_preservation, 100.0);
+        assert_coefficients_close(
+            coefficients(params),
+            [
+                1.0,
+                0.000_152,
+                -1.475_152_3,
+                0.001_384_322_1,
+                1.490_909_1,
+                1.0,
+                1.0,
+                0.0,
+            ],
+        );
+    }
+
+    #[test]
+    fn default_curve_matches_calibraw() {
+        assert_curve_matches_reference(
+            SigmoidParams::default(),
+            [
+                0.000_152,
+                0.000_341_827,
+                0.179_065_96,
+                0.184_499_98,
+                0.498_300_08,
+                0.735_859_93,
+                0.988_520_56,
+                1.0,
+            ],
+        );
+    }
+
+    #[test]
+    fn custom_curve_matches_calibraw() {
+        let params = SigmoidParams {
+            contrast: 2.25,
+            skew: 0.35,
+            display_white_target: 80.0,
+            display_black_target: 0.5,
+            color_processing: SigmoidColorProcessing::RgbRatio,
+            hue_preservation: 65.0,
         };
-        params.sanitize();
-        assert!(params.middle_grey >= 0.01);
-        assert!(params.contrast <= 3.0);
-        assert!(params.highlight_rolloff <= 1.0);
-        assert!(params.shadow_lift >= 0.0);
+        assert_coefficients_close(
+            coefficients(params),
+            [
+                0.8,
+                0.005,
+                -3.995_307,
+                0.034_389_924,
+                3.466_942,
+                0.569_325_3,
+                0.65,
+                1.0,
+            ],
+        );
+        assert_curve_matches_reference(
+            params,
+            [
+                0.005,
+                0.005_290_995,
+                0.177_623_12,
+                0.1845,
+                0.623_221_6,
+                0.775_660_9,
+                0.799_990_3,
+                0.8,
+            ],
+        );
     }
 
     #[test]
-    fn test_sigmoid_apply_to_image() {
-        let params = SigmoidParams::default_mobile();
-        let mut data = vec![0.0, 0.18, 0.5, 1.0, 2.0];
-        params.apply_to_image(&mut data);
-        for v in &data {
-            assert!(*v >= 0.0 && *v <= 1.0);
+    fn non_finite_parameters_match_calibraw_fallbacks() {
+        let params = SigmoidParams {
+            contrast: f32::NAN,
+            skew: f32::INFINITY,
+            display_white_target: -1.0,
+            display_black_target: 99.0,
+            color_processing: SigmoidColorProcessing::PerChannel,
+            hue_preservation: f32::NAN,
+        };
+        assert_coefficients_close(
+            coefficients(params),
+            [0.2, 0.15, 14.208_13, 2.009_289, 15.688_214, 1.0, 1.0, 0.0],
+        );
+        assert_curve_matches_reference(
+            params,
+            [
+                0.15,
+                0.150_292_11,
+                0.184_033_07,
+                0.1845,
+                0.197_979_51,
+                0.199_882_06,
+                0.2,
+                0.2,
+            ],
+        );
+    }
+
+    #[test]
+    fn invalid_coefficients_are_rejected() {
+        let valid = coefficients(SigmoidParams::default());
+        assert!(coefficients_are_valid(valid));
+        assert!(!coefficients_are_valid(SigmoidCoefficients {
+            film_power: 0.0,
+            ..valid
+        }));
+        assert!(!coefficients_are_valid(SigmoidCoefficients {
+            white_target: f32::NAN,
+            ..valid
+        }));
+        assert!(!coefficients_are_valid(SigmoidCoefficients {
+            black_target: valid.white_target,
+            ..valid
+        }));
+    }
+
+    #[test]
+    fn default_curve_is_monotonic_and_bounded() {
+        let curve = coefficients(SigmoidParams::default());
+        let mut previous = curve.apply(-1.0);
+        assert_close(previous, curve.black_target);
+        for index in 0..=1000 {
+            let value = curve.apply(index as f32 / 100.0);
+            assert!(value >= previous, "curve decreased at index {index}");
+            assert!(value >= 0.0 && value <= curve.white_target);
+            previous = value;
         }
+        assert_close(previous, 0.988_520_56);
     }
 
     #[test]
-    fn test_sigmoid_neutral_less_aggressive() {
-        let neutral = SigmoidParams::neutral();
-        let default = SigmoidParams::default_mobile();
-        // At high values, neutral should be closer to linear
-        let x = 2.0f32;
-        let n = neutral.apply(x);
-        let d = default.apply(x);
-        // Both should be valid outputs
-        assert!((0.0..=1.0).contains(&n));
-        assert!((0.0..=1.0).contains(&d));
+    fn color_processing_metadata_matches_calibraw() {
+        assert_eq!(SigmoidColorProcessing::PerChannel.shader_value(), 0.0);
+        assert_eq!(SigmoidColorProcessing::PerChannel.label(), "Per channel");
+        assert_eq!(SigmoidColorProcessing::RgbRatio.shader_value(), 1.0);
+        assert_eq!(SigmoidColorProcessing::RgbRatio.label(), "RGB ratio");
     }
 }

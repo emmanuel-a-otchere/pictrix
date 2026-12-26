@@ -154,4 +154,31 @@ mod tests {
         assert_eq!(mid[0][0], 2.0);
         assert_eq!(mid[0][1], 1.5);
     }
+
+    #[test]
+    fn test_rectangular_multiply_and_transform() {
+        let left = [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]];
+        let right = [[7.0, 8.0], [9.0, 10.0], [11.0, 12.0]];
+        assert_eq!(multiply(left, right), [[58.0, 64.0], [139.0, 154.0]]);
+        assert_eq!(transform(left, [2.0, 3.0, 4.0]), [20.0, 47.0]);
+    }
+
+    #[test]
+    fn test_invert_with_partial_pivoting() {
+        let matrix = [[0.0, 2.0, 1.0], [1.0, 0.0, 3.0], [4.0, 5.0, 6.0]];
+        let inverse = invert(matrix).unwrap();
+        let identity = multiply(matrix, inverse);
+        for (row, row_index) in identity.iter().zip(0..) {
+            for (value, column_index) in row.iter().zip(0..) {
+                let expected = if row_index == column_index { 1.0 } else { 0.0 };
+                assert!((value - expected).abs() < 1e-5);
+            }
+        }
+    }
+
+    #[test]
+    fn test_invert_rejects_non_finite_input() {
+        assert!(invert([[1.0, f32::NAN], [0.0, 1.0]]).is_none());
+        assert!(invert([[1.0, 0.0], [f32::INFINITY, 1.0]]).is_none());
+    }
 }

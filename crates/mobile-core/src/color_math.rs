@@ -231,8 +231,50 @@ mod tests {
     fn test_bradford_preserves_white() {
         let adapt = bradford_adaptation(D65_XYZ, DNG_PCS_D50_XYZ).unwrap();
         let adapted = transform(adapt, D65_XYZ);
-        // The adapted D65 white should be close to D50
-        let ratio: f32 = adapted[0] / DNG_PCS_D50_XYZ[0];
-        assert!((ratio - 1.0).abs() < 0.01);
+        for (actual, expected) in adapted.into_iter().zip(DNG_PCS_D50_XYZ) {
+            assert!((actual - expected).abs() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn test_srgb_calibraw_reference_values() {
+        let cases = [
+            (0.0, 0.0),
+            (0.001, 0.012_920_001),
+            (0.003_130_8, 0.040_449_936),
+            (0.18, 0.461_356_1),
+            (0.5, 0.735_356_9),
+            (1.0, 0.999_999_94),
+        ];
+        for (linear, expected) in cases {
+            assert!((srgb_encode(linear) - expected).abs() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn test_oklab_calibraw_reference_primaries() {
+        let cases = [
+            ([1.0, 0.0, 0.0], [0.627_955_4, 0.224_862_95, 0.125_846_3]),
+            ([0.0, 1.0, 0.0], [0.866_439_6, -0.233_887_4, 0.179_498_5]),
+            (
+                [0.0, 0.0, 1.0],
+                [0.452_013_7, -0.032_457_024, -0.311_528_15],
+            ),
+        ];
+        for (rgb, expected) in cases {
+            let actual = linear_srgb_to_oklab(rgb);
+            for (actual, expected) in actual.into_iter().zip(expected) {
+                assert!((actual - expected).abs() < 1e-6);
+            }
+        }
+    }
+
+    #[test]
+    fn test_rec2020_calibraw_reference_value() {
+        let actual = linear_srgb_to_rec2020([0.5, 0.3, 0.8]);
+        let expected = [0.447_137_33, 0.319_500_6, 0.751_076];
+        for (actual, expected) in actual.into_iter().zip(expected) {
+            assert!((actual - expected).abs() < 1e-6);
+        }
     }
 }

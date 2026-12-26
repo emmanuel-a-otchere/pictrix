@@ -33,5 +33,8 @@ pub use raw_loader::{
     LibRawDecoder, LoadedRaw, MockRawDecoder, RawBackend, RawDecoder, RawError, RawlerDecoder,
     SensorSamples,
 };
-pub use sigmoid::SigmoidParams;
+pub use sigmoid::{
+    coefficients as sigmoid_coefficients, SigmoidCoefficients, SigmoidColorProcessing,
+    SigmoidParams,
+};
 pub use stack::{StackInput, StackKind, StackOperation, StackOutput, StackProgress};
